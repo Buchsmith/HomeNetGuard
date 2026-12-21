@@ -238,15 +238,16 @@ def wifi_settings():
 
 @app.route("/hotspot", methods=["GET", "POST"])
 def hotspot():
-    from .hotspot import PLANS, ensure_hotspot, make_voucher, stk_push
+    from .hotspot import get_plans, ensure_hotspot, make_voucher, stk_push
     ensure_hotspot(); msg = ""; ip = request.remote_addr
     is_adm = ip in ("127.0.0.1", "::1") or bool(session.get("authed"))
     c = get_db(); dev = c.execute("SELECT mac FROM devices WHERE ip=? ORDER BY last_seen DESC LIMIT 1", (ip,)).fetchone(); c.close()
     mac = dev["mac"].lower() if dev else ""
     if request.method == "POST":
         if is_adm and request.form.get("save_mpesa"):
-            set_settings({k: request.form.get(k, "").strip() for k in ("mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")})
-            msg = "M-Pesa Daraja API keys saved!"
+            keys = ("hs_currency","pay_link","mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")
+            set_settings({k: request.form.get(k, "").strip() for k in keys})
+            msg = "Hotspot payment settings saved!"
         elif is_adm and request.form.get("gen_mins"):
             nc = make_voucher(int(request.form["gen_mins"]))
             msg = f"Voucher Created: {nc} ({request.form['gen_mins']} mins)"
@@ -264,7 +265,9 @@ def hotspot():
                 msg = f"Wi-Fi unlocked for {v['mins']} minutes!"
             c.commit(); c.close()
         else:
-            plan = PLANS.get(request.form.get("plan", "1h"), PLANS["1h"])
+            _, plans = get_plans()
+            plan = plans.get(request.form.get("plan", "1h"), plans["1h"])
             _, msg = stk_push(request.form.get("phone", "").strip(), plan[1], mac or ip)
-    mcfg = {k: get_setting(k, "") for k in ("mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")}
-    return render_template("hotspot.html", plans=PLANS, mac=mac, ip=ip, msg=msg, is_adm=is_adm, mcfg=mcfg)
+    sym, plans = get_plans()
+    mcfg = {k: get_setting(k, "USD" if k=="hs_currency" else "") for k in ("hs_currency","pay_link","mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")}
+    return render_template("hotspot.html", sym=sym, plans=plans, mac=mac, ip=ip, msg=msg, is_adm=is_adm, mcfg=mcfg)
