@@ -173,6 +173,17 @@ def set_schedule():
     if request.form.get("clear") or not (s and e): c.execute("DELETE FROM schedules WHERE mac=?", (mac,))
     else: c.execute("INSERT INTO schedules(mac,start_hm,end_hm) VALUES(?,?,?) ON CONFLICT(mac) DO UPDATE SET start_hm=excluded.start_hm,end_hm=excluded.end_hm", (mac, s, e))
     c.commit(); c.close()
+    try:
+        from datetime import datetime
+        from .scheduler import _in_w
+        now_hm = datetime.now().strftime("%H:%M")
+        if request.form.get("clear") or not (s and e):
+            if get_driver().unblock_mac(mac):
+                c = get_db(); c.execute("DELETE FROM blocked WHERE mac=?", (mac,)); c.commit(); c.close()
+        elif _in_w(now_hm, s, e):
+            if get_driver().block_mac(mac):
+                c = get_db(); c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); c.commit(); c.close()
+    except Exception: pass
     return redirect("/?msg=Schedule+updated")
 
 @app.route("/pass", methods=["POST"])

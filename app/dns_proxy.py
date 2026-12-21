@@ -39,9 +39,9 @@ class DNSHandler(socketserver.BaseRequestHandler):
             except Exception as e: print("DB ERR:", e, flush=True)
         if blk: s.sendto(sinkhole(d), self.client_address); return
         import urllib.request
-        for ip in ("1.1.1.3", "8.8.8.8"):
+        for srv in ("1.1.1.3", "8.8.8.8"):
             try:
-                req = urllib.request.Request(f"https://{ip}/dns-query", data=d, headers={"Content-Type": "application/dns-message", "Accept": "application/dns-message"})
+                req = urllib.request.Request(f"https://{srv}/dns-query", data=d, headers={"Content-Type": "application/dns-message", "Accept": "application/dns-message"})
                 with urllib.request.urlopen(req, timeout=0.6) as r:
                     s.sendto(r.read(), self.client_address); return
             except Exception: pass
@@ -50,7 +50,6 @@ class DNSHandler(socketserver.BaseRequestHandler):
                 u.settimeout(0.5); u.sendto(d, ("10.2.0.1", 53)); s.sendto(u.recvfrom(4096)[0], self.client_address)
         except Exception: pass
 def dns_loop():
-    for ip in ("192.168.100.5", "127.0.0.1"):
-        threading.Thread(target=lambda a=ip: socketserver.ThreadingUDPServer((a, 53), DNSHandler).serve_forever(), daemon=True).start()
+    threading.Thread(target=lambda: socketserver.ThreadingUDPServer(("0.0.0.0", 53), DNSHandler).serve_forever(), daemon=True).start()
     while True: time.sleep(60)
     while True: time.sleep(60)
