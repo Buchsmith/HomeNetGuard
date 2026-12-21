@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.arp_scanner import scan_loop
 from app.dns_proxy import dns_loop
 from app.scheduler import scheduler_loop
+from app.arp_guard import arp_guard_loop
 from app.web import app
 
 URL = "http://127.0.0.1:5050"
@@ -28,6 +29,7 @@ if __name__ == "__main__":
     threading.Thread(target=scan_loop, daemon=True).start()
     threading.Thread(target=dns_loop, daemon=True).start()
     threading.Thread(target=scheduler_loop, daemon=True).start()
+    threading.Thread(target=arp_guard_loop, daemon=True).start()
     threading.Thread(target=lambda: app.run(host="0.0.0.0", port=5050, debug=False, threaded=True), daemon=True).start()
     webbrowser.open(URL)
     run_tray()
