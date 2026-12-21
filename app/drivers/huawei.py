@@ -58,8 +58,10 @@ class HuaweiRouterSession:
                     last_exc = exc
                     retryable = isinstance(exc, (RouterAuthError, requests.RequestException, OSError))
                     logger.log(logging.WARNING if retryable else logging.ERROR, "%s attempt %d/%d failed: %s", op_name, attempt, self.max_attempts, exc)
-                    if "10013" in str(exc) and "RUNNING" in subprocess.run(["sc","query","ProtonVPN Service"],capture_output=True,text=True).stdout:
-                        _vpn(False); time.sleep(2.0); res = fn(*args, **kwargs); _vpn(True); return res
+                    if "10013" in str(exc):
+                        _vpn(False); time.sleep(2.5)
+                        try: self._login_once(); return fn(*args, **kwargs)
+                        finally: _vpn(True)
                     if not retryable and attempt >= 2: raise
                     if attempt < self.max_attempts:
                         time.sleep(self.backoff_seconds * attempt)
