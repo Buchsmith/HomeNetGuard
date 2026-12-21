@@ -87,7 +87,7 @@ def unblock():
 @app.route("/activity")
 def activity():
     c = get_db()
-    rows = c.execute("SELECT g.ts, g.ip, g.domain, COALESCE(NULLIF(d.label,''), 'Unnamed') AS name FROM dns_logs g LEFT JOIN devices d ON LOWER(g.mac)=LOWER(d.mac) OR g.ip=d.ip ORDER BY g.id DESC LIMIT 150").fetchall()
+    rows = c.execute("SELECT g.ts, g.ip, g.domain, COALESCE((SELECT label FROM devices WHERE LOWER(mac)=LOWER(g.mac) AND label!='' LIMIT 1), (SELECT label FROM devices WHERE ip=g.ip AND label!='' LIMIT 1), 'Unnamed') AS name FROM dns_logs g ORDER BY g.id DESC LIMIT 150").fetchall()
     c.close()
     trs = "".join(f"<tr><td>{r['ts']}</td><td><b>{r['name']}</b></td><td>{r['ip']}</td><td>{r['domain']}</td></tr>" for r in rows)
     return f"<body style='background:#0f172a;color:#e2e8f0;font-family:sans-serif;padding:32px'><h1>Domain Activity</h1><a href='/' style='color:#38bdf8'>← Back</a><table border=1 cellpadding=10 style='margin-top:16px;width:100%;border-collapse:collapse'><tr><th>Time</th><th>Device</th><th>IP</th><th>App / Site</th></tr>{trs or '<tr><td colspan=4>No queries yet</td></tr>'}</table></body>"

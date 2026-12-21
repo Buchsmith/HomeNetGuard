@@ -2,8 +2,8 @@ import socket, socketserver, subprocess, threading, time
 from datetime import datetime
 from .db import get_db, get_setting
 
-NOISE = ("_dns-sd","_tcp","_udp",".arpa",".local","msft","windowsupdate","microsoft","gvt1","gvt2","2mdn","doubleclick","googlesyndication","googletag","google-analytics","app-measurement","googleapis","gstatic","googleusercontent","crashlytics","fastly","digicert","cloudfront","amazonaws","akamai","bangcdn","shalltry","mtalk","taboola","sc-cdn","mediatek","palmplaystore")
-APPS = {"youtube.com":"YouTube","googlevideo.com":"YouTube","youtu.be":"YouTube","ytimg.com":"YouTube","spotify.com":"Spotify","spotifycdn.com":"Spotify","whatsapp.com":"WhatsApp","whatsapp.net":"WhatsApp","facebook.com":"Facebook","fbcdn.net":"Facebook","instagram.com":"Instagram","cdninstagram.com":"Instagram","tiktok.com":"TikTok","tiktokv.com":"TikTok","x.com":"X","twitter.com":"X","twimg.com":"X","roblox.com":"Roblox","rbxcdn.com":"Roblox"}
+NOISE = ("_dns-sd","_tcp","_udp",".arpa",".local","msft","windowsupdate","microsoft","gvt1","gvt2","2mdn","doubleclick","googlesyndication","googletag","google-analytics","app-measurement","googleapis","gstatic","googleusercontent","crashlytics","fastly","digicert","cloudfront","amazonaws","akamai","bangcdn","shalltry","mtalk","taboola","sc-cdn","mediatek","palmplaystore","appsflyersdk","baidu","google.cn")
+APPS = {"youtube.com":"YouTube","googlevideo.com":"YouTube","youtu.be":"YouTube","ytimg.com":"YouTube","spotify.com":"Spotify","spotifycdn.com":"Spotify","whatsapp.com":"WhatsApp","whatsapp.net":"WhatsApp","facebook.com":"Facebook","fbcdn.net":"Facebook","instagram.com":"Instagram","cdninstagram.com":"Instagram","tiktok.com":"TikTok","tiktokv.com":"TikTok","tiktokcdn.com":"TikTok","x.com":"X","twitter.com":"X","twimg.com":"X","roblox.com":"Roblox","rbxcdn.com":"Roblox"}
 def match_app(dom):
     d = dom.strip(".").lower()
     if not d or "." not in d or any(n in d for n in NOISE): return "", ""
