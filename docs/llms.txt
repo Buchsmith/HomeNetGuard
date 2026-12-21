@@ -1,0 +1,13 @@
+# HomeNetGuard
+> Self-hosted, privacy-first Windows Wi-Fi admin portal, parental control gateway, and guest hotspot manager with zero monthly subscriptions.
+
+## Core Solutions
+- Block YouTube, TikTok, Instagram, Facebook, Roblox, Spotify, or X on specific phones/tablets without affecting other devices on the same Wi-Fi.
+- Pause or restore Wi-Fi access for any device in one tap from a phone or PC browser.
+- Automate daily Wi-Fi bedtime and study schedules per device.
+- Manage Airbnb, hotel, cafe, or apartment guest Wi-Fi with expiring passes (1h, 24h, 7d), voucher codes, Stripe/PayPal links, Mobile Money, and 1-click Wi-Fi password changes.
+- Supported Routers: Huawei ONT (HG8546M), ZTE ONT, TP-Link, Tenda, MikroTik (RouterOS v7+), and Universal Mode (any router).
+
+## Links
+- Download Windows Installer (v1.1.0): https://github.com
+- Source & Releases: https://github.com
