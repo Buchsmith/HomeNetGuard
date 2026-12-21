@@ -39,19 +39,21 @@ def get_driver():
 
 @app.route("/auto-detect")
 def auto_detect():
-    import subprocess, urllib.request
+    import json, subprocess, urllib.request
     out = subprocess.check_output("ipconfig", text=True, errors="ignore")
     gws = [l.split(":")[-1].strip() for l in out.splitlines() if "Default Gateway" in l and "." in l and not l.strip().endswith("0.0.0.0")]
     gw = next((g for g in gws if g.startswith(("192.168.", "10."))), gws[0] if gws else "192.168.100.1")
-    drv, usr, pwd = ("huawei","telecomadmin","admintelecom") if gw.endswith(".100.1") else (("zte","admin","admin") if gw.endswith(".1.1") else (("mikrotik","admin","") if gw.endswith(".88.1") else ("tplink","admin","admin")))
+    drv, usr, pwd, isp = ("huawei","telecomadmin","admintelecom","Home Fibre") if gw.endswith(".100.1") else (("zte","admin","admin","Home Fibre") if gw.endswith(".1.1") else (("mikrotik","admin","","WISP / Router") if gw.endswith(".88.1") else ("tplink","admin","admin","Home Wi-Fi")))
     try:
-        html = urllib.request.urlopen(f"http://{gw}", timeout=1.5).read().decode("utf-8","ignore").lower()
-        if "huawei" in html or "hg8546" in html: drv, usr, pwd = "huawei", "telecomadmin", "admintelecom"
-        elif "zte" in html or "zxhn" in html: drv, usr, pwd = "zte", "admin", "admin"
-        elif "tenda" in html: drv, usr, pwd = "tenda", "admin", "admin"
-        elif "tp-link" in html: drv, usr, pwd = "tplink", "admin", "admin"
+        arp = subprocess.check_output(["arp", "-a", gw], text=True, errors="ignore").lower()
+        if any(x in arp for x in ("c0-bf-c0","00-e0-fc","48-46-fb","d4-6a-a8","70-72-3c")): drv, usr, pwd = "huawei", "telecomadmin", "admintelecom"
+        elif any(x in arp for x in ("50-3e-aa","b0-be-76","c0-25-e9","f4-f2-6d")): drv, usr, pwd = "tplink", "admin", "admin"
     except Exception: pass
-    return {"driver": drv, "host": gw, "user": usr, "pwd": pwd}
+    try:
+        info = json.loads(urllib.request.urlopen("http://ip-api.com", timeout=1.5).read().decode())
+        if info.get("isp"): isp = info["isp"]
+    except Exception: pass
+    return {"driver": drv, "host": gw, "user": usr, "pwd": pwd, "isp": isp}
 
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
