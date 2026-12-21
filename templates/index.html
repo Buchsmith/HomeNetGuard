@@ -1,27 +1,43 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>HomeNetGuard</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>HomeNetGuard</title>
 <style>
-body{background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;padding:32px;max-width:1200px;margin:auto}
-.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
-a.btn{background:#1e293b;color:#38bdf8;padding:8px 14px;border-radius:6px;text-decoration:none;border:1px solid #334155;margin-left:8px}
-.msg{background:#1e3a8a;padding:12px;border-radius:6px;margin-bottom:16px}
-table{width:100%;border-collapse:collapse;background:#1e293b}
+*{box-sizing:border-box}
+body{background:#0f172a;color:#e2e8f0;font-family:system-ui,-apple-system,sans-serif;padding:24px 16px;max-width:1200px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.top h1{margin:0;font-size:22px;display:flex;align-items:center;gap:8px}
+.nav{display:flex;flex-wrap:wrap;gap:8px}
+a.btn{background:#1e293b;color:#38bdf8;padding:10px 14px;border-radius:8px;text-decoration:none;border:1px solid #334155;font-size:14px;min-height:42px;display:inline-flex;align-items:center}
+.msg{background:#1e3a8a;padding:12px;border-radius:8px;margin-bottom:16px;font-size:14px}
+table{width:100%;border-collapse:collapse;background:#1e293b;border-radius:10px;overflow:hidden}
 th,td{padding:12px;border-bottom:1px solid #334155;text-align:left;font-size:14px}
-input[type=text]{background:#0f172a;border:1px solid #334155;color:#fff;padding:6px 8px;border-radius:4px;width:130px}
-button{padding:6px 10px;border:none;border-radius:4px;cursor:pointer;font-weight:600;color:#fff}
+.name-form{display:flex;gap:8px;width:100%}
+input[type=text]{background:#0f172a;border:1px solid #334155;color:#fff;padding:10px 12px;border-radius:8px;width:140px;font-size:16px;min-height:44px}
+button{padding:10px 14px;border:none;border-radius:8px;cursor:pointer;font-weight:600;color:#fff;font-size:14px;min-height:44px;touch-action:manipulation}
 .save{background:#2563eb}.blk{background:#dc2626}.unblk{background:#16a34a}
-.app-on{background:#334155;color:#94a3b8;margin:2px}.app-off{background:#b91c1c;color:#fff;margin:2px}
+.apps{display:flex;flex-wrap:wrap;gap:6px}
+.app-on,.app-off{padding:8px 12px;min-height:40px;font-size:13px}
+.app-on{background:#334155;color:#94a3b8}.app-off{background:#b91c1c;color:#fff}
+@media(max-width:768px){
+  body{padding:16px 12px}
+  thead{display:none}
+  table,tbody,tr,td{display:block;width:100%;background:transparent}
+  tr{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:14px;margin-bottom:14px}
+  td{border:none;padding:6px 0}
+  td::before{content:attr(data-label);display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#94a3b8;margin-bottom:4px}
+  .name-form input[type=text]{flex:1;width:auto}
+  .access-btn{width:100%;font-size:16px}
+}
 </style></head><body>
-<div class="top"><h1>HomeNetGuard {% if pro %}<span style="background:#16a34a;font-size:12px;padding:3px 8px;border-radius:4px">PRO</span>{% else %}<span style="background:#334155;font-size:12px;padding:3px 8px;border-radius:4px">FREE</span>{% endif %}</h1><div><a class="btn" href="/activity">Domain Activity</a><a class="btn" href="/license">{% if pro %}Pro License{% else %}Activate Pro{% endif %}</a><a class="btn" href="/setup">Setup Wizard</a></div></div>
+<div class="top"><h1>HomeNetGuard {% if pro %}<span style="background:#16a34a;font-size:12px;padding:3px 8px;border-radius:6px">PRO</span>{% else %}<span style="background:#334155;font-size:12px;padding:3px 8px;border-radius:6px">FREE</span>{% endif %}</h1><div class="nav"><a class="btn" href="/activity">Domain Activity</a><a class="btn" href="/license">{% if pro %}Pro License{% else %}Activate Pro{% endif %}</a><a class="btn" href="/setup">Setup Wizard</a></div></div>
 {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
 <table><thead><tr><th>Device Name</th><th>IP / MAC</th><th>Status</th><th>App Blocker (DNS Sinkhole)</th><th>Wi-Fi Access</th></tr></thead><tbody>
 {% for d in devs %}
 <tr>
-<td><form method="POST" action="/label" style="display:flex;gap:6px"><input type="hidden" name="mac" value="{{ d.mac }}"><input type="text" name="label" value="{{ d.label or '' }}" placeholder="Device name"><button class="save">Save</button></form></td>
-<td><div>{{ d.ip }}</div><div style="font-family:monospace;color:#94a3b8;font-size:12px">{{ d.mac }}</div></td>
-<td>{% if d.blocked %}<span style="color:#f87171">Blocked</span>{% else %}<span style="color:#4ade80">Allowed</span>{% endif %}</td>
-<td>{% for app in apps %}<form method="POST" action="/toggle-app" style="display:inline"><input type="hidden" name="mac" value="{{ d.mac }}"><input type="hidden" name="app" value="{{ app }}"><button class="{{ 'app-off' if app in d.blocked_apps else 'app-on' }}">{{ app }}</button></form>{% endfor %}</td>
-<td>{% if d.blocked %}<form method="POST" action="/unblock"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="unblk">Unblock</button></form>{% else %}<form method="POST" action="/block"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="blk">Block</button></form>{% endif %}</td>
+<td data-label="Device Name"><form class="name-form" method="POST" action="/label"><input type="hidden" name="mac" value="{{ d.mac }}"><input type="text" name="label" value="{{ d.label or '' }}" placeholder="Device name"><button class="save">Save</button></form></td>
+<td data-label="IP / MAC"><div>{{ d.ip }}</div><div style="font-family:monospace;color:#94a3b8;font-size:12px">{{ d.mac }}</div></td>
+<td data-label="Status">{% if d.blocked %}<span style="color:#f87171;font-weight:600">Blocked</span>{% else %}<span style="color:#4ade80;font-weight:600">Allowed</span>{% endif %}</td>
+<td data-label="App Blocker"><div class="apps">{% for app in apps %}<form method="POST" action="/toggle-app"><input type="hidden" name="mac" value="{{ d.mac }}"><input type="hidden" name="app" value="{{ app }}"><button class="{{ 'app-off' if app in d.blocked_apps else 'app-on' }}">{{ app }}</button></form>{% endfor %}</div></td>
+<td data-label="Wi-Fi Access">{% if d.blocked %}<form method="POST" action="/unblock"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="unblk access-btn">Unblock</button></form>{% else %}<form method="POST" action="/block"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="blk access-btn">Block</button></form>{% endif %}</td>
 </tr>
 {% else %}<tr><td colspan="5">Scanning network...</td></tr>{% endfor %}
 </tbody></table></body></html>
