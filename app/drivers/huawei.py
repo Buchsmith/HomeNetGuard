@@ -189,3 +189,20 @@ class HuaweiDriver(BaseRouterDriver):
         return bool(self._client().block_mac(mac)["verified"])
     def unblock_mac(self, mac: str) -> bool:
         return bool(self._client().unblock_mac(mac)["verified"])
+
+    def set_wifi(self, ssid: str, pwd: str):
+        if len(pwd) < 8: return False, "Wi-Fi password must be at least 8 characters."
+        try:
+            c = self._client()
+            def _do():
+                c._login_once()
+                r = c.session.get(f"{c.base_url}/html/amp/wlanbasic/WlanBasic.asp", timeout=c.timeout)
+                import re
+                tm = re.search(r"id=[\x27\"]hwonttoken[\x27\"][^>]*value=[\x27\"]([^\x27\"]+)", r.text)
+                if not tm: return False, "Could not read Wi-Fi security token."
+                url = f"{c.base_url}/html/amp/wlanbasic/set.cgi?x=InternetGatewayDevice.LANDevice.1.WLANConfiguration.1&y=InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1&RequestFile=html/amp/wlanbasic/WlanBasic.asp"
+                c.session.post(url, data={"x.SSID": ssid, "y.PreSharedKey": pwd, "x.X_HW_Token": tm.group(1)}, timeout=c.timeout)
+                return True, f"Wi-Fi updated to {ssid}. Reconnect devices with the new password."
+            return c._run("set_wifi", _do)
+        except Exception as e:
+            return False, f"Wi-Fi update failed: {e}"

@@ -16,7 +16,7 @@ PIN_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=de
 
 @app.before_request
 def check_pin():
-    if request.remote_addr in ("127.0.0.1", "::1") or request.path == "/login": return
+    if request.remote_addr in ("127.0.0.1", "::1") or request.path in ("/login", "/hotspot"): return
     if not session.get("authed"): return redirect("/login")
 
 @app.route("/login", methods=["GET", "POST"])
@@ -224,3 +224,14 @@ def freeze_guests():
         except Exception: pass
     c.commit(); c.close()
     return redirect(f"/?msg=Froze+{count}+untrusted+guest+device(s)")
+
+@app.route("/wifi-settings", methods=["GET", "POST"])
+def wifi_settings():
+    msg = ""
+    if request.method == "POST":
+        ssid, pwd = request.form.get("ssid","").strip(), request.form.get("pwd","").strip()
+        if ssid and pwd:
+            ok, msg = get_driver().set_wifi(ssid, pwd)
+            if ok: return redirect(f"/?msg={msg}")
+    banner = f"<div style='background:#dbeafe;color:#1e40af;padding:11px;border-radius:10px;margin-bottom:14px;font-size:13px'>{msg}</div>" if msg else ""
+    return f"<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>Wi-Fi Settings</title></head><body style='background:#f1f5f9;color:#0f172a;font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:28px 14px;margin:0'><div style='background:#fff;padding:26px;border-radius:16px;max-width:420px;width:100%;border:1px solid #cbd5e1'><h2 style='margin:0 0 6px'>Change Wi-Fi Name & Password</h2><p style='color:#475569;font-size:14px;margin:0 0 16px'>Update your router Wi-Fi instantly without opening the ISP admin panel.</p>{banner}<form method='POST'><label style='font-size:13px;font-weight:600'>New Wi-Fi Name (SSID)</label><input name='ssid' placeholder='e.g. Safari_Guest_WiFi' required style='width:100%;padding:11px;margin:6px 0 14px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:15px'><label style='font-size:13px;font-weight:600'>New Wi-Fi Password (min 8 chars)</label><input name='pwd' minlength='8' placeholder='New strong password' required style='width:100%;padding:11px;margin:6px 0 18px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:15px'><button style='width:100%;padding:13px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer'>Save & Apply Wi-Fi</button></form><p style='margin-top:14px;text-align:center'><a href='/' style='color:#2563eb;font-size:14px;text-decoration:none'>← Back to Dashboard</a></p></div></body></html>"

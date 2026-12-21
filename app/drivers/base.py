@@ -15,3 +15,5 @@ class BaseRouterDriver(ABC):
 
     @abstractmethod
     def unblock_mac(self, mac: str) -> bool: pass
+
+    def set_wifi(self, ssid: str, pwd: str) -> tuple[bool, str]: return False, "Wi-Fi rename not supported on this router model yet."
