@@ -233,5 +233,33 @@ def wifi_settings():
         if ssid and pwd:
             ok, msg = get_driver().set_wifi(ssid, pwd)
             if ok: return redirect(f"/?msg={msg}")
-    banner = f"<div style='background:#dbeafe;color:#1e40af;padding:11px;border-radius:10px;margin-bottom:14px;font-size:13px'>{msg}</div>" if msg else ""
-    return f"<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>Wi-Fi Settings</title></head><body style='background:#f1f5f9;color:#0f172a;font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:28px 14px;margin:0'><div style='background:#fff;padding:26px;border-radius:16px;max-width:420px;width:100%;border:1px solid #cbd5e1'><h2 style='margin:0 0 6px'>Change Wi-Fi Name & Password</h2><p style='color:#475569;font-size:14px;margin:0 0 16px'>Update your router Wi-Fi instantly without opening the ISP admin panel.</p>{banner}<form method='POST'><label style='font-size:13px;font-weight:600'>New Wi-Fi Name (SSID)</label><input name='ssid' placeholder='e.g. Safari_Guest_WiFi' required style='width:100%;padding:11px;margin:6px 0 14px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:15px'><label style='font-size:13px;font-weight:600'>New Wi-Fi Password (min 8 chars)</label><input name='pwd' minlength='8' placeholder='New strong password' required style='width:100%;padding:11px;margin:6px 0 18px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;font-size:15px'><button style='width:100%;padding:13px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer'>Save & Apply Wi-Fi</button></form><p style='margin-top:14px;text-align:center'><a href='/' style='color:#2563eb;font-size:14px;text-decoration:none'>← Back to Dashboard</a></p>{("<hr style='border:none;border-top:1px solid #e2e8f0;margin:18px 0'><div style='font-size:13px;font-weight:700;margin-bottom:8px'>Admin: Generate Guest Voucher</div><form method='POST' style='display:flex;gap:6px'><button name='gen_mins' value='60' style='flex:1;padding:9px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer'>+ 1h</button><button name='gen_mins' value='1440' style='flex:1;padding:9px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer'>+ 24h</button><button name='gen_mins' value='10080' style='flex:1;padding:9px;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer'>+ 7d</button></form><p style='margin-top:12px;text-align:center'><a href='/' style='color:#2563eb;font-size:13px;text-decoration:none'>← Back to Dashboard</a></p>") if is_adm else ""}</div></body></html>"
+    return render_template("wifi.html", msg=msg)
+
+@app.route("/hotspot", methods=["GET", "POST"])
+def hotspot():
+    from .hotspot import PLANS, ensure_hotspot, make_voucher, stk_push
+    ensure_hotspot(); msg = ""; ip = request.remote_addr
+    is_adm = ip in ("127.0.0.1", "::1") or bool(session.get("authed"))
+    c = get_db(); dev = c.execute("SELECT mac FROM devices WHERE ip=? ORDER BY last_seen DESC LIMIT 1", (ip,)).fetchone(); c.close()
+    mac = dev["mac"].lower() if dev else ""
+    if request.method == "POST":
+        if is_adm and request.form.get("gen_mins"):
+            nc = make_voucher(int(request.form["gen_mins"]))
+            msg = f"Voucher Created: {nc} ({request.form['gen_mins']} mins)"
+        elif request.form.get("code"):
+            code = request.form["code"].strip().upper(); c = get_db()
+            v = c.execute("SELECT mins, used_by FROM vouchers WHERE code=?", (code,)).fetchone()
+            if not v or v["used_by"]: msg = "Invalid or already used voucher code."
+            elif not mac: msg = "Device not detected yet. Reconnect Wi-Fi and refresh."
+            else:
+                c.execute("UPDATE vouchers SET used_by=? WHERE code=?", (mac, code))
+                c.execute("INSERT INTO passes(mac,expires_at) VALUES(?,?) ON CONFLICT(mac) DO UPDATE SET expires_at=excluded.expires_at", (mac, int(time.time()) + v["mins"] * 60))
+                try:
+                    if get_driver().unblock_mac(mac): c.execute("DELETE FROM blocked WHERE mac=?", (mac,))
+                except Exception: pass
+                msg = f"Wi-Fi unlocked for {v['mins']} minutes!"
+            c.commit(); c.close()
+        else:
+            plan = PLANS.get(request.form.get("plan", "1h"), PLANS["1h"])
+            _, msg = stk_push(request.form.get("phone", "").strip(), plan[1], mac or ip)
+    return render_template("hotspot.html", plans=PLANS, mac=mac, ip=ip, msg=msg, is_adm=is_adm)
