@@ -1,6 +1,7 @@
 import socket, socketserver, subprocess, threading, time
 from datetime import datetime
 from .db import get_db, get_setting
+from .licensing import is_pro
 
 NOISE = ("_dns-sd","_tcp","_udp",".arpa",".local","msft","windowsupdate","microsoft","gvt1","gvt2","2mdn","doubleclick","googlesyndication","googletag","google-analytics","app-measurement","googleapis","gstatic","googleusercontent","crashlytics","fastly","digicert","cloudfront","amazonaws","akamai","bangcdn","shalltry","mtalk","taboola","sc-cdn","mediatek","palmplaystore","appsflyersdk","baidu","google.cn")
 APPS = {"youtube.com":"YouTube","googlevideo.com":"YouTube","youtu.be":"YouTube","ytimg.com":"YouTube","spotify.com":"Spotify","spotifycdn.com":"Spotify","whatsapp.com":"WhatsApp","whatsapp.net":"WhatsApp","facebook.com":"Facebook","fbcdn.net":"Facebook","instagram.com":"Instagram","cdninstagram.com":"Instagram","tiktok.com":"TikTok","tiktokv.com":"TikTok","tiktokcdn.com":"TikTok","x.com":"X","twitter.com":"X","twimg.com":"X","roblox.com":"Roblox","rbxcdn.com":"Roblox"}
@@ -29,7 +30,7 @@ class DNSHandler(socketserver.BaseRequestHandler):
                 c = get_db()
                 r = c.execute("SELECT mac FROM devices WHERE ip=? ORDER BY last_seen DESC LIMIT 1", (ip,)).fetchone()
                 mac = r["mac"].lower() if r else ""
-                if mac and app_lbl and c.execute("SELECT 1 FROM blocked_apps WHERE mac=? AND app=?", (mac, app_lbl)).fetchone(): blk = True
+                if is_pro() and mac and app_lbl and c.execute("SELECT 1 FROM blocked_apps WHERE mac=? AND app=?", (mac, app_lbl)).fetchone(): blk = True
                 tag = f"[BLOCKED] {dom}" if blk else dom
                 if not c.execute("SELECT 1 FROM dns_logs WHERE ip=? AND domain=? AND ts >= datetime('now','localtime','-2 minutes')", (ip, tag)).fetchone():
                     c.execute("INSERT INTO dns_logs(ts,ip,mac,domain) VALUES(?,?,?,?)", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), ip, mac, tag))

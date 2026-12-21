@@ -12,7 +12,7 @@ button{padding:6px 10px;border:none;border-radius:4px;cursor:pointer;font-weight
 .save{background:#2563eb}.blk{background:#dc2626}.unblk{background:#16a34a}
 .app-on{background:#334155;color:#94a3b8;margin:2px}.app-off{background:#b91c1c;color:#fff;margin:2px}
 </style></head><body>
-<div class="top"><h1>HomeNetGuard</h1><div><a class="btn" href="/activity">Domain Activity</a><a class="btn" href="/setup">Setup Wizard</a></div></div>
+<div class="top"><h1>HomeNetGuard {% if pro %}<span style="background:#16a34a;font-size:12px;padding:3px 8px;border-radius:4px">PRO</span>{% else %}<span style="background:#334155;font-size:12px;padding:3px 8px;border-radius:4px">FREE</span>{% endif %}</h1><div><a class="btn" href="/activity">Domain Activity</a><a class="btn" href="/license">{% if pro %}Pro License{% else %}Activate Pro{% endif %}</a><a class="btn" href="/setup">Setup Wizard</a></div></div>
 {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
 <table><thead><tr><th>Device Name</th><th>IP / MAC</th><th>Status</th><th>App Blocker (DNS Sinkhole)</th><th>Wi-Fi Access</th></tr></thead><tbody>
 {% for d in devs %}

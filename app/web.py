@@ -1,6 +1,7 @@
 import os, socket, sys
 from flask import Flask, redirect, render_template, request
 from .db import get_db, get_setting, set_settings
+from .licensing import is_pro, verify_key
 from .drivers.huawei import HuaweiDriver
 from .drivers.zte import ZteOntDriver
 from .drivers.tplink import TpLinkDriver
@@ -43,7 +44,7 @@ def index():
     for d in devs:
         d["blocked"] = d["mac"].lower() in blkd
         d["blocked_apps"] = by_mac.get(d["mac"].lower(), set())
-    return render_template("index.html", devs=devs, apps=APPS, msg=request.args.get("msg", ""))
+    return render_template("index.html", devs=devs, apps=APPS, pro=is_pro(), msg=request.args.get("msg", ""))
 
 @app.route("/label", methods=["POST"])
 def label():
@@ -54,6 +55,7 @@ def label():
 
 @app.route("/toggle-app", methods=["POST"])
 def toggle_app():
+    if not is_pro(): return redirect("/license?msg=Pro+license+required+for+Per-Device+App+Blocking")
     mac, app_name = request.form.get("mac", "").strip().lower(), request.form.get("app", "").strip()
     if mac and app_name:
         c = get_db()
@@ -91,3 +93,16 @@ def activity():
     c.close()
     trs = "".join(f"<tr><td>{r['ts']}</td><td><b>{r['name']}</b></td><td>{r['ip']}</td><td>{r['domain']}</td></tr>" for r in rows)
     return f"<body style='background:#0f172a;color:#e2e8f0;font-family:sans-serif;padding:32px'><h1>Domain Activity</h1><a href='/' style='color:#38bdf8'>← Back</a><table border=1 cellpadding=10 style='margin-top:16px;width:100%;border-collapse:collapse'><tr><th>Time</th><th>Device</th><th>IP</th><th>App / Site</th></tr>{trs or '<tr><td colspan=4>No queries yet</td></tr>'}</table></body>"
+
+@app.route("/license", methods=["GET", "POST"])
+def license_page():
+    msg = request.args.get("msg", "")
+    if request.method == "POST":
+        key = request.form.get("key", "").strip()
+        ok, msg = verify_key(key)
+        if ok:
+            set_settings({"pro_key": key, "pro_verified": "1"})
+            return redirect("/?msg=Pro+Edition+Unlocked!")
+    st = "PRO ACTIVE" if is_pro() else "FREE EDITION"
+    banner = f"<div style='background:#1e3a8a;padding:10px;border-radius:6px;margin-bottom:12px'>{msg}</div>" if msg else ""
+    return f"<body style='background:#0f172a;color:#e2e8f0;font-family:sans-serif;display:flex;justify-content:center;padding:40px'><div style='background:#1e293b;padding:32px;border-radius:12px;max-width:440px;width:100%'><h2>HomeNetGuard License ({st})</h2><p style='color:#94a3b8;font-size:14px'>Enter your Pro license key to unlock Per-Device DNS App Blocking.</p>{banner}<form method='POST'><input name='key' placeholder='HNG-PRO-XXXXXXXX-XXXXXXXXXX' style='width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:#fff;border-radius:6px;box-sizing:border-box' required><button style='margin-top:14px;width:100%;padding:12px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer'>Activate Pro License</button></form><p style='margin-top:16px'><a href='/' style='color:#38bdf8'>← Back to Dashboard</a></p></div></body>"
