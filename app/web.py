@@ -67,10 +67,10 @@ def index():
     blkd = {r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
     by_mac = {}
     for r in c.execute("SELECT mac, app FROM blocked_apps"): by_mac.setdefault(r["mac"].lower(), set()).add(r["app"])
-    c.close()
     scheds = {r["mac"].lower(): (r["start_hm"], r["end_hm"]) for r in c.execute("SELECT * FROM schedules")}
     passes = {r["mac"].lower(): r["expires_at"] for r in c.execute("SELECT * FROM passes")}
     trst = {r["mac"].lower() for r in c.execute("SELECT mac FROM trusted")}
+    c.close()
     for d in devs:
         m = d["mac"].lower()
         d["blocked"] = m in blkd; d["protected"] = d["ip"] in _protected_ips()
