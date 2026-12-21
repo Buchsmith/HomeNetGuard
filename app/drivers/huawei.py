@@ -1,3 +1,7 @@
+import subprocess
+def _vpn(on):
+    subprocess.run(["net", "start" if on else "stop", "ProtonVPN Service"], capture_output=True)
+
 import base64, http.client, logging, os, re, threading, time
 from dataclasses import dataclass
 from typing import Callable, List, Optional, TypeVar
@@ -51,6 +55,8 @@ class HuaweiRouterSession:
                     last_exc = exc
                     retryable = isinstance(exc, (RouterAuthError, requests.RequestException, OSError))
                     logger.log(logging.WARNING if retryable else logging.ERROR, "%s attempt %d/%d failed: %s", op_name, attempt, self.max_attempts, exc)
+                    if "10013" in str(exc) and "RUNNING" in subprocess.run(["sc","query","ProtonVPN Service"],capture_output=True,text=True).stdout:
+                        _vpn(False); time.sleep(0.5); res = fn(*args, **kwargs); _vpn(True); return res
                     if not retryable and attempt >= 2: raise
                     if attempt < self.max_attempts:
                         time.sleep(self.backoff_seconds * attempt)

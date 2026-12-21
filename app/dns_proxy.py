@@ -36,24 +36,21 @@ class DNSHandler(socketserver.BaseRequestHandler):
                     c.execute("INSERT INTO dns_logs(ts,ip,mac,domain) VALUES(?,?,?,?)", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), ip, mac, tag))
                     c.execute("DELETE FROM dns_logs WHERE id NOT IN (SELECT id FROM dns_logs ORDER BY id DESC LIMIT 5000)"); c.commit()
                 c.close()
-            except Exception: pass
+            except Exception as e: print("DB ERR:", e, flush=True)
         if blk: s.sendto(sinkhole(d), self.client_address); return
+        import urllib.request
+        for ip in ("1.1.1.3", "8.8.8.8"):
+            try:
+                req = urllib.request.Request(f"https://{ip}/dns-query", data=d, headers={"Content-Type": "application/dns-message", "Accept": "application/dns-message"})
+                with urllib.request.urlopen(req, timeout=0.6) as r:
+                    s.sendto(r.read(), self.client_address); return
+            except Exception: pass
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
-                u.settimeout(3.0); u.sendto(d, (get_setting("host", "192.168.100.1"), 53)); s.sendto(u.recvfrom(4096)[0], self.client_address)
+                u.settimeout(0.5); u.sendto(d, ("10.2.0.1", 53)); s.sendto(u.recvfrom(4096)[0], self.client_address)
         except Exception: pass
-
 def dns_loop():
-    srvs = {}
-    while True:
-        try:
-            out = subprocess.check_output("ipconfig", text=True, errors="ignore")
-            cur = {ln.split(":")[-1].strip() for ln in out.splitlines() if "IPv4" in ln and ("192.168." in ln or "10.0." in ln)}
-            for ip in list(srvs):
-                if ip not in cur: srvs[ip].shutdown(); srvs[ip].server_close(); del srvs[ip]
-            for ip in cur:
-                if ip not in srvs:
-                    s = socketserver.ThreadingUDPServer((ip, 53), DNSHandler)
-                    threading.Thread(target=s.serve_forever, daemon=True).start(); srvs[ip] = s
-        except Exception: pass
-        time.sleep(10)
+    for ip in ("192.168.100.5", "127.0.0.1"):
+        threading.Thread(target=lambda a=ip: socketserver.ThreadingUDPServer((a, 53), DNSHandler).serve_forever(), daemon=True).start()
+    while True: time.sleep(60)
+    while True: time.sleep(60)
