@@ -1,9 +1,11 @@
-import os, threading, webbrowser
+import os, sys, threading, webbrowser
 import pystray
 from PIL import Image, ImageDraw
-from .arp_scanner import scan_loop
-from .dns_proxy import dns_loop
-from .web import app
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app.arp_scanner import scan_loop
+from app.dns_proxy import dns_loop
+from app.web import app
 
 URL = "http://127.0.0.1:5050"
 
