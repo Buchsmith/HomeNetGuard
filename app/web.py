@@ -12,7 +12,7 @@ from .drivers.universal import UniversalFallbackDriver
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
 app.secret_key = get_setting("secret_key") or os.urandom(24).hex()
-PIN_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HomeNetGuard Login</title><style>body{background:#f1f5f9;color:#0f172a;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:16px}.box{background:#ffffff;padding:28px;border-radius:14px;width:100%;max-width:340px;border:1px solid #cbd5e1;text-align:center}input{width:100%;padding:14px;font-size:20px;text-align:center;letter-spacing:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;border-radius:8px;margin:14px 0;box-sizing:border-box}button{width:100%;padding:14px;background:#2563eb;border:none;border-radius:8px;color:#fff;font-size:16px;font-weight:600;cursor:pointer}.err{color:#f87171;font-size:14px;margin-bottom:8px}</style></head><body><form class="box" method="POST" action="/login"><h2>HomeNetGuard</h2><p style="color:#94a3b8;font-size:14px">Enter Admin PIN</p>{% if err %}<div class="err">{{ err }}</div>{% endif %}<input type="password" name="pin" inputmode="numeric" placeholder="••••" autofocus required><button>Unlock</button></form></body></html>"""
+PIN_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HomeNetGuard Login</title><style>body{background:#f1f5f9;color:#0f172a;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:16px}.box{background:#ffffff;padding:28px;border-radius:14px;width:100%;max-width:340px;border:1px solid #cbd5e1;text-align:center}input{width:100%;padding:14px;font-size:20px;text-align:center;letter-spacing:6px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;border-radius:8px;margin:14px 0;box-sizing:border-box}button{width:100%;padding:14px;background:#2563eb;border:none;border-radius:8px;color:#fff;font-size:16px;font-weight:600;cursor:pointer}.err{color:#f87171;font-size:14px;margin-bottom:8px}</style></head><body><form class="box" method="POST" action="/login"><h2>HomeNetGuard</h2><p style="color:#475569;font-size:14px">Enter Admin PIN</p>{% if err %}<div class="err">{{ err }}</div>{% endif %}<input type="password" name="pin" inputmode="numeric" placeholder="••••" autofocus required><button>Unlock</button></form></body></html>"""
 
 @app.before_request
 def check_pin():
@@ -37,12 +37,28 @@ def get_driver():
     if drv in ("huawei","zte","tplink","tenda","mikrotik"): return {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}[drv](host, get_setting("user"), get_setting("pwd"))
     return UniversalFallbackDriver(host)
 
+@app.route("/auto-detect")
+def auto_detect():
+    import subprocess, urllib.request
+    out = subprocess.check_output("ipconfig", text=True, errors="ignore")
+    gws = [l.split(":")[-1].strip() for l in out.splitlines() if "Default Gateway" in l and "." in l]
+    gw = gws[0] if gws else "192.168.100.1"
+    drv, usr, pwd = ("huawei","telecomadmin","admintelecom") if gw.endswith(".100.1") else (("zte","admin","admin") if gw.endswith(".1.1") else (("mikrotik","admin","") if gw.endswith(".88.1") else ("tplink","admin","admin")))
+    try:
+        html = urllib.request.urlopen(f"http://{gw}", timeout=1.5).read().decode("utf-8","ignore").lower()
+        if "huawei" in html or "hg8546" in html: drv, usr, pwd = "huawei", "telecomadmin", "admintelecom"
+        elif "zte" in html or "zxhn" in html: drv, usr, pwd = "zte", "admin", "admin"
+        elif "tenda" in html: drv, usr, pwd = "tenda", "admin", "admin"
+        elif "tp-link" in html: drv, usr, pwd = "tplink", "admin", "admin"
+    except Exception: pass
+    return {"driver": drv, "host": gw, "user": usr, "pwd": pwd}
+
 @app.route("/setup", methods=["GET", "POST"])
 def setup():
     msg = ""
     cfg = {"driver": get_setting("driver", "huawei"), "host": get_setting("host", "192.168.100.1"),
            "user": get_setting("user", "telecomadmin"), "pwd": get_setting("pwd", ""),
-           "lan_ip": get_setting("lan_ip", socket.gethostbyname(socket.gethostname()))}
+           "lan_ip": get_setting("lan_ip", socket.gethostbyname(socket.gethostname())), "admin_pin": get_setting("admin_pin", "1234")}
     if request.method == "POST":
         cfg = {k: request.form.get(k, "").strip() for k in cfg}
         drv = {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}.get(cfg["driver"], UniversalFallbackDriver)(cfg["host"], cfg["user"], cfg["pwd"])
@@ -130,7 +146,7 @@ def activity():
     rows = c.execute("SELECT g.ts, g.ip, g.domain, COALESCE((SELECT label FROM devices WHERE LOWER(mac)=LOWER(g.mac) AND label!='' LIMIT 1), (SELECT label FROM devices WHERE ip=g.ip AND label!='' LIMIT 1), 'Unnamed') AS name FROM dns_logs g ORDER BY g.id DESC LIMIT 150").fetchall()
     c.close()
     trs = "".join(f"<tr><td>{r['ts']}</td><td><b>{r['name']}</b></td><td>{r['ip']}</td><td>{r['domain']}</td></tr>" for r in rows)
-    return f"<body style='background:#f1f5f9;color:#0f172a;font-family:sans-serif;padding:32px'><h1>Domain Activity</h1><a href='/' style='color:#38bdf8'>← Back</a><table border=1 cellpadding=10 style='margin-top:16px;width:100%;border-collapse:collapse'><tr><th>Time</th><th>Device</th><th>IP</th><th>App / Site</th></tr>{trs or '<tr><td colspan=4>No queries yet</td></tr>'}</table></body>"
+    return f"<body style='background:#f1f5f9;color:#0f172a;font-family:sans-serif;padding:32px'><h1>Domain Activity</h1><a href='/' style='color:#2563eb'>← Back</a><table border=1 cellpadding=10 style='margin-top:16px;width:100%;border-collapse:collapse'><tr><th>Time</th><th>Device</th><th>IP</th><th>App / Site</th></tr>{trs or '<tr><td colspan=4>No queries yet</td></tr>'}</table></body>"
 
 @app.route("/license", methods=["GET", "POST"])
 def license_page():
@@ -142,8 +158,8 @@ def license_page():
             set_settings({"pro_key": key})
             return redirect("/?msg=Pro+Edition+Unlocked!")
     st = "PRO ACTIVE" if is_pro() else "FREE EDITION"
-    banner = f"<div style='background:#1e3a8a;padding:10px;border-radius:6px;margin-bottom:12px'>{msg}</div>" if msg else ""
-    return f"<body style='background:#f1f5f9;color:#0f172a;font-family:sans-serif;display:flex;justify-content:center;padding:40px'><div style='background:#1e293b;padding:32px;border-radius:12px;max-width:440px;width:100%'><h2>HomeNetGuard License ({st})</h2><p style='color:#94a3b8;font-size:14px'>Enter your Pro license key to unlock Per-Device DNS App Blocking.</p>{banner}<form method='POST'><input name='key' placeholder='HNG-PRO-XXXXXXXX-XXXXXXXXXX' style='width:100%;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;border-radius:6px;box-sizing:border-box' required><button style='margin-top:14px;width:100%;padding:12px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer'>Activate Pro License</button></form><p style='margin-top:16px'><a href='/' style='color:#38bdf8'>Back to Dashboard</a></p></div></body>"
+    banner = f"<div style='background:#dbeafe;color:#1e40af;padding:10px;border-radius:6px;margin-bottom:12px'>{msg}</div>" if msg else ""
+    return f"<body style='background:#f1f5f9;color:#0f172a;font-family:sans-serif;display:flex;justify-content:center;padding:40px'><div style='background:#ffffff;padding:32px;border-radius:12px;max-width:440px;width:100%'><h2>HomeNetGuard License ({st})</h2><p style='color:#475569;font-size:14px'>Enter your Pro license key to unlock Per-Device DNS App Blocking.</p>{banner}<form method='POST'><input name='key' placeholder='HNG-PRO-XXXXXXXX-XXXXXXXXXX' style='width:100%;padding:10px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;border-radius:6px;box-sizing:border-box' required><button style='margin-top:14px;width:100%;padding:12px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer'>Activate Pro License</button></form><p style='margin-top:16px'><a href='/' style='color:#2563eb'>Back to Dashboard</a></p></div></body>"
 
 @app.route("/schedule", methods=["POST"])
 def set_schedule():
