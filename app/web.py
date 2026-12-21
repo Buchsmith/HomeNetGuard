@@ -1,0 +1,93 @@
+import os, socket, sys
+from flask import Flask, redirect, render_template, request
+from .db import get_db, get_setting, set_settings
+from .drivers.huawei import HuaweiDriver
+from .drivers.zte import ZteOntDriver
+from .drivers.tplink import TpLinkDriver
+from .drivers.universal import UniversalFallbackDriver
+BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
+
+def get_driver():
+    drv = get_setting("driver", "universal")
+    host = get_setting("host", "192.168.100.1")
+    if drv in ("huawei","zte","tplink"): return {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver}[drv](host, get_setting("user"), get_setting("pwd"))
+    return UniversalFallbackDriver(host)
+
+@app.route("/setup", methods=["GET", "POST"])
+def setup():
+    msg = ""
+    cfg = {"driver": get_setting("driver", "huawei"), "host": get_setting("host", "192.168.100.1"),
+           "user": get_setting("user", "telecomadmin"), "pwd": get_setting("pwd", ""),
+           "lan_ip": get_setting("lan_ip", socket.gethostbyname(socket.gethostname()))}
+    if request.method == "POST":
+        cfg = {k: request.form.get(k, "").strip() for k in cfg}
+        drv = {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver}.get(cfg["driver"], UniversalFallbackDriver)(cfg["host"], cfg["user"], cfg["pwd"])
+        ok, msg = drv.test_connection()
+        if ok:
+            set_settings({**cfg, "configured": "1"})
+            return redirect("/")
+    return render_template("setup.html", cfg=cfg, msg=msg)
+
+APPS = ["YouTube", "TikTok", "Instagram", "Facebook", "Roblox", "Spotify", "X"]
+
+@app.route("/")
+def index():
+    if get_setting("configured") != "1": return redirect("/setup")
+    c = get_db()
+    devs = [dict(r) for r in c.execute("SELECT * FROM devices ORDER BY last_seen DESC")]
+    blkd = {r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
+    by_mac = {}
+    for r in c.execute("SELECT mac, app FROM blocked_apps"): by_mac.setdefault(r["mac"].lower(), set()).add(r["app"])
+    c.close()
+    for d in devs:
+        d["blocked"] = d["mac"].lower() in blkd
+        d["blocked_apps"] = by_mac.get(d["mac"].lower(), set())
+    return render_template("index.html", devs=devs, apps=APPS, msg=request.args.get("msg", ""))
+
+@app.route("/label", methods=["POST"])
+def label():
+    mac, lbl = request.form.get("mac", "").strip().lower(), request.form.get("label", "").strip()
+    if mac:
+        c = get_db(); c.execute("UPDATE devices SET label=? WHERE LOWER(mac)=?", (lbl, mac)); c.commit(); c.close()
+    return redirect("/")
+
+@app.route("/toggle-app", methods=["POST"])
+def toggle_app():
+    mac, app_name = request.form.get("mac", "").strip().lower(), request.form.get("app", "").strip()
+    if mac and app_name:
+        c = get_db()
+        if c.execute("SELECT 1 FROM blocked_apps WHERE mac=? AND app=?", (mac, app_name)).fetchone():
+            c.execute("DELETE FROM blocked_apps WHERE mac=? AND app=?", (mac, app_name))
+        else:
+            c.execute("INSERT INTO blocked_apps(mac, app) VALUES(?, ?)", (mac, app_name))
+        c.commit(); c.close()
+    return redirect("/")
+
+@app.route("/block", methods=["POST"])
+def block():
+    mac = request.form.get("mac", "").strip().lower()
+    if mac:
+        try:
+            if not get_driver().block_mac(mac): return redirect("/?msg=Router+block+unverified")
+            c = get_db(); c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); c.commit(); c.close()
+        except Exception as e: return redirect(f"/?msg=Block+error:+{e}")
+    return redirect("/")
+
+@app.route("/unblock", methods=["POST"])
+def unblock():
+    mac = request.form.get("mac", "").strip().lower()
+    if mac:
+        try:
+            if not get_driver().unblock_mac(mac): return redirect("/?msg=Router+unblock+unverified")
+            c = get_db(); c.execute("DELETE FROM blocked WHERE LOWER(mac)=?", (mac,)); c.commit(); c.close()
+        except Exception as e: return redirect(f"/?msg=Unblock+error:+{e}")
+    return redirect("/")
+
+@app.route("/activity")
+def activity():
+    c = get_db()
+    rows = c.execute("SELECT g.ts, g.ip, g.domain, COALESCE(NULLIF(d.label,''), 'Unnamed') AS name FROM dns_logs g LEFT JOIN devices d ON LOWER(g.mac)=LOWER(d.mac) OR g.ip=d.ip ORDER BY g.id DESC LIMIT 150").fetchall()
+    c.close()
+    trs = "".join(f"<tr><td>{r['ts']}</td><td><b>{r['name']}</b></td><td>{r['ip']}</td><td>{r['domain']}</td></tr>" for r in rows)
+    return f"<body style='background:#0f172a;color:#e2e8f0;font-family:sans-serif;padding:32px'><h1>Domain Activity</h1><a href='/' style='color:#38bdf8'>← Back</a><table border=1 cellpadding=10 style='margin-top:16px;width:100%;border-collapse:collapse'><tr><th>Time</th><th>Device</th><th>IP</th><th>App / Site</th></tr>{trs or '<tr><td colspan=4>No queries yet</td></tr>'}</table></body>"
