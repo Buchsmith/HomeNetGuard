@@ -2,6 +2,11 @@
 
 Self-hosted, privacy-first home Wi-Fi admin portal and parental control gateway with multi-router support and per-device DNS app blocking.
 
+
+## Download
+
+[![Download HomeNetGuard for Windows](https://shields.io)](https://github.com)
+
 ## Features
 - **First-Run Web Setup Wizard (`/setup`)**: Auto-detects network settings and tests router API credentials before saving.
 - **Multi-Router Driver Architecture**: Supports **Huawei ONT (HG8546M)**, **Safaricom / ZTE ONT (F660/F670L)**, **TP-Link (Archer/TL-WR)**, and **Universal Mode** (works on any router).
