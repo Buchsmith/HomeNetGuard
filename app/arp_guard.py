@@ -2,21 +2,26 @@ import time
 from scapy.all import ARP, Ether, IP, TCP, UDP, Raw, sendp, getmacbyip, AsyncSniffer, conf
 from .db import get_db, get_setting
 
-DOMS = {"YouTube":(b"youtube",b"googlevideo",b"ytimg",b"youtu.be",b"ggpht",b"1e100"),"TikTok":(b"tiktok",b"musical.ly",b"byteoversea",b"ibytedtos"),"Instagram":(b"instagram",b"cdninstagram",b"fbcdn"),"Facebook":(b"facebook",b"fbcdn",b"fbsbx"),"Roblox":(b"roblox",b"rbxcdn"),"Spotify":(b"spotify",b"scdn.co"),"X":(b"twitter",b"twimg",b"x.com")}
-STATE = {"rules": {}, "gw_mac": None, "my_mac": conf.iface.mac.lower() if getattr(conf.iface,"mac",None) else ""}
+DOMS = {"YouTube":(b"youtube",b"googlevideo",b"ytimg",b"youtu.be",b"ggpht",b"1e100"),"TikTok":(b"tiktok",b"tiktokv",b"tiktokcdn",b"musical.ly",b"byteoversea",b"ibyteimg",b"ibytedtos"),"Instagram":(b"instagram",b"cdninstagram",b"fbcdn"),"Facebook":(b"facebook",b"fbcdn",b"fbsbx",b"messenger"),"Roblox":(b"roblox",b"rbxcdn"),"Spotify":(b"spotify",b"scdn.co"),"X":(b"twitter",b"twimg",b"x.com")}
+STATE = {"rules": {}, "ips": {}, "gw_mac": None, "my_mac": conf.iface.mac.lower() if getattr(conf.iface,"mac",None) else ""}
+
+def _rst(p):
+    if p.haslayer(TCP):
+        sendp(Ether(src=p[Ether].dst, dst=p[Ether].src)/IP(src=p[IP].dst, dst=p[IP].src)/TCP(sport=p[TCP].dport, dport=p[TCP].sport, flags="RA", seq=p[TCP].ack, ack=p[TCP].seq+1), verbose=0)
 
 def _pkt(p):
-    if not p.haslayer(Ether): return
-    src = p[Ether].src.lower()
-    apps = STATE["rules"].get(src)
+    if not (p.haslayer(Ether) and p.haslayer(IP)): return
+    src = p[Ether].src.lower(); apps = STATE["rules"].get(src)
     if not apps: return
-    if p.haslayer(UDP) and p[UDP].dport == 443: return
+    if p.haslayer(UDP) and p[UDP].dport in (443, 853): return
+    if p.haslayer(TCP) and p[TCP].dport == 853: _rst(p); return
+    dst_ip = p[IP].dst
+    if any(dst_ip in STATE["ips"].get(a, ()) for a in apps): _rst(p); return
     if p.haslayer(Raw):
         pay = bytes(p[Raw].load).lower()
-        if any(k in pay for a in apps for k in DOMS.get(a, ())):
-            if p.haslayer(TCP):
-                sendp(Ether(src=p[Ether].dst, dst=src)/IP(src=p[IP].dst, dst=p[IP].src)/TCP(sport=p[TCP].dport, dport=p[TCP].sport, flags="RA", seq=p[TCP].ack, ack=p[TCP].seq+1), verbose=0)
-            return
+        for a in apps:
+            if any(k in pay for k in DOMS.get(a, ())):
+                STATE["ips"].setdefault(a, set()).add(dst_ip); _rst(p); return
     if STATE["gw_mac"] and STATE["my_mac"] and p[Ether].dst.lower() == STATE["my_mac"]:
         p[Ether].src = STATE["my_mac"]; p[Ether].dst = STATE["gw_mac"]; sendp(p, verbose=0)
 
