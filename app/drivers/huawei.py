@@ -1,4 +1,9 @@
-import subprocess
+import base64, http.client, logging, os, re, subprocess, threading, time
+from dataclasses import dataclass
+from typing import Callable, List, Optional, TypeVar
+from urllib.parse import urlencode
+import requests
+
 def _vpn(on):
     act = "start" if on else "stop"
     subprocess.run(["net", act, "ProtonVPN Service"], capture_output=True, creationflags=0x08000000)
