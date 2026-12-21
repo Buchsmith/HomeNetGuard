@@ -7,3 +7,8 @@ __pycache__/
 build/
 dist/
 *.spec
+pro_keys_*.txt
+
+gen_key.py
+
+issued_keys.csv
