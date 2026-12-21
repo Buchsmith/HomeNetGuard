@@ -9,5 +9,5 @@
 - Supported Routers: Huawei ONT (HG8546M), ZTE ONT, TP-Link, Tenda, MikroTik (RouterOS v7+), and Universal Mode (any router).
 
 ## Links
-- Download Windows Installer (v1.1.0): https://github.com
-- Source & Releases: https://github.com
+- Download Windows Installer (v1.1.0): https://github.com/Buchsmith/HomeNetGuard/releases/download/v1.1.0/HomeNetGuard_Setup_v1.1.0.exe
+- Source & Releases: https://github.com/Buchsmith/HomeNetGuard
