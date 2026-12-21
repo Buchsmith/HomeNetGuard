@@ -1,4 +1,5 @@
-import os, socket, sys
+import os, socket, sys, time
+from .scheduler import ensure_tables
 from flask import Flask, redirect, render_template, request, session
 from .db import get_db, get_setting, set_settings
 from .licensing import is_pro, verify_key
@@ -61,15 +62,22 @@ def _protected_ips():
 @app.route("/")
 def index():
     if get_setting("configured") != "1": return redirect("/setup")
-    c = get_db()
+    ensure_tables(); now_ts = int(time.time()); c = get_db()
     devs = [dict(r) for r in c.execute("SELECT * FROM devices ORDER BY last_seen DESC")]
     blkd = {r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
     by_mac = {}
     for r in c.execute("SELECT mac, app FROM blocked_apps"): by_mac.setdefault(r["mac"].lower(), set()).add(r["app"])
     c.close()
+    scheds = {r["mac"].lower(): (r["start_hm"], r["end_hm"]) for r in c.execute("SELECT * FROM schedules")}
+    passes = {r["mac"].lower(): r["expires_at"] for r in c.execute("SELECT * FROM passes")}
+    trst = {r["mac"].lower() for r in c.execute("SELECT mac FROM trusted")}
     for d in devs:
-        d["blocked"] = d["mac"].lower() in blkd; d["protected"] = d["ip"] in _protected_ips()
-        d["blocked_apps"] = by_mac.get(d["mac"].lower(), set())
+        m = d["mac"].lower()
+        d["blocked"] = m in blkd; d["protected"] = d["ip"] in _protected_ips()
+        d["blocked_apps"] = by_mac.get(m, set()); d["sched"] = scheds.get(m)
+        d["pass_left"] = max(1, (passes[m] - now_ts) // 60) if m in passes and passes[m] > now_ts else 0
+        d["trusted"] = m in trst or d["protected"]
+        d["is_new"] = bool(d.get("first_seen") and d["first_seen"] == d.get("last_seen") and not d["trusted"])
     return render_template("index.html", devs=devs, apps=APPS, pro=is_pro(), msg=request.args.get("msg", ""))
 
 @app.route("/label", methods=["POST"])
@@ -134,3 +142,52 @@ def license_page():
     st = "PRO ACTIVE" if is_pro() else "FREE EDITION"
     banner = f"<div style='background:#1e3a8a;padding:10px;border-radius:6px;margin-bottom:12px'>{msg}</div>" if msg else ""
     return f"<body style='background:#0f172a;color:#e2e8f0;font-family:sans-serif;display:flex;justify-content:center;padding:40px'><div style='background:#1e293b;padding:32px;border-radius:12px;max-width:440px;width:100%'><h2>HomeNetGuard License ({st})</h2><p style='color:#94a3b8;font-size:14px'>Enter your Pro license key to unlock Per-Device DNS App Blocking.</p>{banner}<form method='POST'><input name='key' placeholder='HNG-PRO-XXXXXXXX-XXXXXXXXXX' style='width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:#fff;border-radius:6px;box-sizing:border-box' required><button style='margin-top:14px;width:100%;padding:12px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-weight:600;cursor:pointer'>Activate Pro License</button></form><p style='margin-top:16px'><a href='/' style='color:#38bdf8'>Back to Dashboard</a></p></div></body>"
+
+@app.route("/schedule", methods=["POST"])
+def set_schedule():
+    ensure_tables()
+    mac, s, e = request.form.get("mac", "").strip().lower(), request.form.get("start_hm", "").strip(), request.form.get("end_hm", "").strip()
+    c = get_db()
+    if request.form.get("clear") or not (s and e): c.execute("DELETE FROM schedules WHERE mac=?", (mac,))
+    else: c.execute("INSERT INTO schedules(mac,start_hm,end_hm) VALUES(?,?,?) ON CONFLICT(mac) DO UPDATE SET start_hm=excluded.start_hm,end_hm=excluded.end_hm", (mac, s, e))
+    c.commit(); c.close()
+    return redirect("/?msg=Schedule+updated")
+
+@app.route("/pass", methods=["POST"])
+def grant_pass():
+    ensure_tables()
+    mac, mins = request.form.get("mac", "").strip().lower(), int(request.form.get("mins", 0))
+    c = get_db()
+    if mins <= 0: c.execute("DELETE FROM passes WHERE mac=?", (mac,))
+    else:
+        c.execute("INSERT INTO passes(mac,expires_at) VALUES(?,?) ON CONFLICT(mac) DO UPDATE SET expires_at=excluded.expires_at", (mac, int(time.time()) + mins * 60))
+        try:
+            if get_driver().unblock_mac(mac): c.execute("DELETE FROM blocked WHERE mac=?", (mac,))
+        except Exception: pass
+    c.commit(); c.close()
+    return redirect(f"/?msg=Guest+pass+granted+({mins}+mins)" if mins > 0 else "/?msg=Guest+pass+cleared")
+
+@app.route("/trust", methods=["POST"])
+def toggle_trust():
+    ensure_tables()
+    mac = request.form.get("mac", "").strip().lower()
+    c = get_db()
+    if c.execute("SELECT 1 FROM trusted WHERE mac=?", (mac,)).fetchone(): c.execute("DELETE FROM trusted WHERE mac=?", (mac,))
+    else: c.execute("INSERT OR IGNORE INTO trusted(mac) VALUES(?)", (mac,))
+    c.commit(); c.close()
+    return redirect("/")
+
+@app.route("/freeze-guests", methods=["POST"])
+def freeze_guests():
+    ensure_tables()
+    c = get_db(); prot = _protected_ips()
+    trst = {r["mac"].lower() for r in c.execute("SELECT mac FROM trusted")}
+    blkd = {r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
+    targets = [r["mac"].lower() for r in c.execute("SELECT mac, ip FROM devices") if r["ip"] not in prot and r["mac"].lower() not in trst and r["mac"].lower() not in blkd]
+    drv = get_driver() if targets else None; count = 0
+    for mac in targets:
+        try:
+            if drv.block_mac(mac): c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); count += 1
+        except Exception: pass
+    c.commit(); c.close()
+    return redirect(f"/?msg=Froze+{count}+untrusted+guest+device(s)")
