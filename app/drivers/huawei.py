@@ -42,7 +42,7 @@ class HuaweiRouterSession:
             raise RouterConfigError("Router credentials missing: set ROUTER_USER/ROUTER_PASS or pass them.")
         self.timeout, self.max_attempts, self.backoff_seconds = timeout, max_attempts, backoff_seconds
         self.session = requests.Session()
-        self.session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": self.filter_url})
+        self.session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": self.filter_url, "Connection": "close"})
 
     def login(self) -> None: self._run("login", self._login_once)
     def get_state(self) -> dict: return self._run("get_state", self._get_state_once)
@@ -61,7 +61,7 @@ class HuaweiRouterSession:
                     last_exc = exc
                     retryable = isinstance(exc, (RouterAuthError, requests.RequestException, OSError))
                     logger.log(logging.WARNING if retryable else logging.ERROR, "%s attempt %d/%d failed: %s", op_name, attempt, self.max_attempts, exc)
-                    if "10013" in str(exc):
+                    if any(k in str(exc) for k in ("10013", "10054", "RemoteDisconnected", "ConnectionResetError")):
                         _vpn(False); time.sleep(2.5)
                         try: self._login_once(); return fn(*args, **kwargs)
                         finally: _vpn(True)
@@ -73,7 +73,7 @@ class HuaweiRouterSession:
             raise RouterError(f"{op_name} failed after {self.max_attempts} attempts") from last_exc
 
     def _login_once(self) -> None:
-        self.session = requests.Session(); self.session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": self.filter_url})
+        self.session = requests.Session(); self.session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": self.filter_url, "Connection": "close"})
         root_resp = requests.get(f"{self.base_url}/", timeout=self.timeout); root_resp.raise_for_status()
         langs = re.findall(r"\bLanguage\s*=\s*['\"]([^'\"]+)", root_resp.text)
         language = langs[-1] if langs else "english"
