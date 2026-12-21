@@ -62,7 +62,9 @@ def setup():
            "user": get_setting("user", "telecomadmin"), "pwd": get_setting("pwd", ""),
            "lan_ip": get_setting("lan_ip", socket.gethostbyname(socket.gethostname())), "admin_pin": get_setting("admin_pin", "1234")}
     if request.method == "POST":
+        old_pwd = cfg["pwd"]
         cfg = {k: request.form.get(k, "").strip() for k in cfg}
+        if not cfg["pwd"]: cfg["pwd"] = old_pwd
         drv = {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}.get(cfg["driver"], UniversalFallbackDriver)(cfg["host"], cfg["user"], cfg["pwd"])
         ok, msg = drv.test_connection()
         if ok:
