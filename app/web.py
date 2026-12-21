@@ -70,7 +70,7 @@ def setup():
         if ok:
             set_settings({**cfg, "configured": "1"})
             return redirect("/")
-    return render_template("setup.html", cfg=cfg, msg=msg)
+    return render_template("setup.html", npcap_missing=_npcap_missing(), cfg=cfg, msg=msg)
 
 APPS = ["YouTube", "TikTok", "Instagram", "Facebook", "Roblox", "Spotify", "X"]
 
@@ -80,6 +80,11 @@ def _protected_ips():
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET): ips.add(info[4][0])
     except Exception: pass
     return {x for x in ips if x}
+
+def _npcap_missing() -> bool:
+    if os.name != "nt": return False
+    sys32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+    return not (os.path.exists(os.path.join(sys32, "Npcap", "wpcap.dll")) or os.path.exists(os.path.join(sys32, "wpcap.dll")))
 
 @app.route("/")
 def index():
@@ -100,7 +105,7 @@ def index():
         d["pass_left"] = max(1, (passes[m] - now_ts) // 60) if m in passes and passes[m] > now_ts else 0
         d["trusted"] = m in trst or d["protected"]
         d["is_new"] = bool(d.get("first_seen") and d["first_seen"] == d.get("last_seen") and not d["trusted"])
-    return render_template("index.html", devs=devs, apps=APPS, pro=is_pro(), msg=request.args.get("msg", ""))
+    return render_template("index.html", npcap_missing=_npcap_missing(), devs=devs, apps=APPS, pro=is_pro(), msg=request.args.get("msg", ""))
 
 @app.route("/label", methods=["POST"])
 def label():
