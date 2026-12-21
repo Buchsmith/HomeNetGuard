@@ -163,12 +163,15 @@ class HuaweiDriver(BaseRouterDriver):
 
     def test_connection(self):
         try:
-            st = self._client(attempts=1).get_state()
+            st = self._client(attempts=2).get_state()
             if not st["enabled"] or st["mode"] != "0":
                 return False, f"Connected, but MAC Filter must be Enabled in Blacklist mode (mode={st['mode']})."
             return True, f"Connected to Huawei ONT ({len(st['entries'])} active filter rules)."
         except Exception as e:
-            return False, str(e)
+            s = str(e)
+            if "10013" in s or "timed out" in s.lower(): return False, "Could not reach router. Check Wi-Fi connection or pause any VPN."
+            if "auth" in s.lower() or "login" in s.lower(): return False, "Incorrect router password. Check the sticker under your router."
+            return False, "Could not connect to router. Verify your password and try again."
 
     def get_blocked_macs(self):
         return {e.mac_address.lower() for e in self._client(attempts=1).get_state()["entries"]}
