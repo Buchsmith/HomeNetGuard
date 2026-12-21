@@ -4,7 +4,9 @@ Self-hosted, privacy-first home Wi-Fi admin portal and parental control gateway 
 
 ## Download
 
-[![Download HomeNetGuard v1.1.0 for Windows](https://shields.io)](https://github.com)
+[![Download HomeNetGuard Installer v1.1.0](https://shields.io)](https://github.com)
+
+> Prefer no installation? Download the standalone [HomeNetGuard.exe (v1.1.0)](https://github.com).
 
 ## What is New in v1.1.0
 
