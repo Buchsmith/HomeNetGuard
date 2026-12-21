@@ -21,6 +21,7 @@ def scheduler_loop():
             blkd={r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
             sc={r["mac"].lower():(r["start_hm"],r["end_hm"]) for r in c.execute("SELECT * FROM schedules")}
             ps={r["mac"].lower():r["expires_at"] for r in c.execute("SELECT * FROM passes")}
+            if not sc and not ps: c.close(); time.sleep(20); continue
             for m,ip in devs.items():
                 if ip in pr: continue
                 wb=(nt>=ps[m]) if m in ps else (_in_w(nh,*sc[m]) if m in sc else None)
