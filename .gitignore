@@ -12,3 +12,5 @@ pro_keys_*.txt
 gen_key.py
 
 issued_keys.csv
+pro_keys_batch_50.txt
+release_pkg/
