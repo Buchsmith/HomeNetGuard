@@ -83,8 +83,9 @@ class HuaweiRouterSession:
             token = conn.getresponse().read().decode("utf-8-sig", errors="replace").strip()
             if not re.fullmatch(r"[0-9A-Fa-f]{32}", token):
                 raise RouterAuthError(f"Unexpected login token: {token[:80]!r}")
+            conn.close(); conn = http.client.HTTPConnection(self.host, 80, timeout=self.timeout)
             body = urlencode({"UserName": self.username, "PassWord": base64.b64encode(self.password.encode()).decode("ascii"), "x.X_HW_Token": token}).encode()
-            conn.request("POST", "/login.cgi", body, {"User-Agent": "Mozilla/5.0", "Referer": f"{self.base_url}/", "Content-Type": "application/x-www-form-urlencoded", "Cookie": f"Cookie=body:Language:{language}:id=-1"})
+            conn.request("POST", "/login.cgi", body, {"User-Agent": "Mozilla/5.0", "Referer": f"{self.base_url}/", "Content-Type": "application/x-www-form-urlencoded", "Connection": "close", "Cookie": f"Cookie=body:Language:{language}:id=-1"})
             login_resp = conn.getresponse(); login_resp.read()
             sc = login_resp.getheader("Set-Cookie")
             if not sc or "=" not in sc.split(";", 1)[0]:
