@@ -6,11 +6,11 @@ import requests
 
 def _vpn(on):
     act = "start" if on else "stop"
-    subprocess.run(["net", act, "ProtonVPN Service"], capture_output=True, creationflags=0x08000000)
-    if not on:
-        for _ in range(15):
-            if "STOPPED" in subprocess.run(["sc", "query", "ProtonVPN Service"], capture_output=True, text=True, creationflags=0x08000000).stdout: break
-            time.sleep(0.3)
+    svcs = ["ProtonVPN Service", "ProtonVPN WireGuard"] if not on else ["ProtonVPN Service"]
+    for sv in svcs:
+        r = subprocess.run(["net", act, sv], capture_output=True, creationflags=0x08000000)
+        if r.returncode != 0 and b"Access is denied" in r.stderr:
+            subprocess.run(["powershell", "-WindowStyle", "Hidden", "-Command", f"Start-Process net -ArgumentList '{act}','{sv}' -Verb RunAs -WindowStyle Hidden -Wait"], capture_output=True, creationflags=0x08000000)
 
 logger = logging.getLogger("router_mac_filter")
 _MODULE_LOCK = threading.RLock()
