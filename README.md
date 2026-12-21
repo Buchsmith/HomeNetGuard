@@ -9,11 +9,7 @@ Self-hosted, privacy-first home Wi-Fi admin portal and parental control gateway 
 - **Live Domain Activity (`/activity`)**: Groups noisy subdomains into readable app names and filters background telemetry.
 - **Windows System Tray & Standalone `.exe`**: Runs cleanly in the Windows notification area.
 
-## Quick Start (From Source)
+## Quick Start
 1. Install [Npcap](https://npcap.com) (with WinPcap API-compatible mode enabled on Windows).
-2. Install dependencies: `pip install -r requirements.txt`
-3. Run as Administrator: `python -m app.main`
-4. Open `http://127.0.0.1:5050` and set your router's DHCP Primary DNS to your host PC's static LAN IP.
-
-## Build Windows `.exe`
-Run `build_windows.bat` to generate `dist\HomeNetGuard.exe`.
+2. Run `dist\HomeNetGuard.exe` as Administrator (or `python -m app.main` from source).
+3. Open `http://127.0.0.1:5050` and set your router's DHCP Primary DNS to your host PC's static LAN IP.
