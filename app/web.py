@@ -244,7 +244,10 @@ def hotspot():
     c = get_db(); dev = c.execute("SELECT mac FROM devices WHERE ip=? ORDER BY last_seen DESC LIMIT 1", (ip,)).fetchone(); c.close()
     mac = dev["mac"].lower() if dev else ""
     if request.method == "POST":
-        if is_adm and request.form.get("gen_mins"):
+        if is_adm and request.form.get("save_mpesa"):
+            set_settings({k: request.form.get(k, "").strip() for k in ("mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")})
+            msg = "M-Pesa Daraja API keys saved!"
+        elif is_adm and request.form.get("gen_mins"):
             nc = make_voucher(int(request.form["gen_mins"]))
             msg = f"Voucher Created: {nc} ({request.form['gen_mins']} mins)"
         elif request.form.get("code"):
@@ -263,4 +266,5 @@ def hotspot():
         else:
             plan = PLANS.get(request.form.get("plan", "1h"), PLANS["1h"])
             _, msg = stk_push(request.form.get("phone", "").strip(), plan[1], mac or ip)
-    return render_template("hotspot.html", plans=PLANS, mac=mac, ip=ip, msg=msg, is_adm=is_adm)
+    mcfg = {k: get_setting(k, "") for k in ("mpesa_shortcode","mpesa_key","mpesa_secret","mpesa_passkey")}
+    return render_template("hotspot.html", plans=PLANS, mac=mac, ip=ip, msg=msg, is_adm=is_adm, mcfg=mcfg)
