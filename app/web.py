@@ -1,5 +1,5 @@
 import os, socket, sys
-from flask import Flask, redirect, render_template, request
+from flask import Flask, redirect, render_template, request, session
 from .db import get_db, get_setting, set_settings
 from .licensing import is_pro, verify_key
 from .drivers.huawei import HuaweiDriver
@@ -8,6 +8,25 @@ from .drivers.tplink import TpLinkDriver
 from .drivers.universal import UniversalFallbackDriver
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
+app.secret_key = get_setting("secret_key") or os.urandom(24).hex()
+PIN_HTML = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>HomeNetGuard Login</title><style>body{background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:16px}.box{background:#1e293b;padding:28px;border-radius:14px;width:100%;max-width:340px;border:1px solid #334155;text-align:center}input{width:100%;padding:14px;font-size:20px;text-align:center;letter-spacing:6px;background:#0f172a;border:1px solid #334155;color:#fff;border-radius:8px;margin:14px 0;box-sizing:border-box}button{width:100%;padding:14px;background:#2563eb;border:none;border-radius:8px;color:#fff;font-size:16px;font-weight:600;cursor:pointer}.err{color:#f87171;font-size:14px;margin-bottom:8px}</style></head><body><form class="box" method="POST" action="/login"><h2>HomeNetGuard</h2><p style="color:#94a3b8;font-size:14px">Enter Admin PIN</p>{% if err %}<div class="err">{{ err }}</div>{% endif %}<input type="password" name="pin" inputmode="numeric" placeholder="••••" autofocus required><button>Unlock</button></form></body></html>"""
+
+@app.before_request
+def check_pin():
+    if request.remote_addr in ("127.0.0.1", "::1") or request.path == "/login": return
+    if not session.get("authed"): return redirect("/login")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    from flask import render_template_string
+    err = ""
+    if request.method == "POST":
+        if request.form.get("pin", "") == (get_setting("admin_pin") or "1234"):
+            session["authed"] = True
+            return redirect("/")
+        err = "Incorrect PIN"
+    return render_template_string(PIN_HTML, err=err)
+
 
 def get_driver():
     drv = get_setting("driver", "universal")
