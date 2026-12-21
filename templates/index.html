@@ -37,7 +37,7 @@ button{padding:10px 14px;border:none;border-radius:8px;cursor:pointer;font-weigh
 <td data-label="IP / MAC"><div>{{ d.ip }}</div><div style="font-family:monospace;color:#94a3b8;font-size:12px">{{ d.mac }}</div></td>
 <td data-label="Status">{% if d.blocked %}<span style="color:#f87171;font-weight:600">Blocked</span>{% else %}<span style="color:#4ade80;font-weight:600">Allowed</span>{% endif %}</td>
 <td data-label="App Blocker"><div class="apps">{% for app in apps %}<form method="POST" action="/toggle-app"><input type="hidden" name="mac" value="{{ d.mac }}"><input type="hidden" name="app" value="{{ app }}"><button class="{{ 'app-off' if app in d.blocked_apps else 'app-on' }}">{{ app }}</button></form>{% endfor %}</div></td>
-<td data-label="Wi-Fi Access">{% if d.blocked %}<form method="POST" action="/unblock"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="unblk access-btn">Unblock</button></form>{% else %}<form method="POST" action="/block"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="blk access-btn">Block</button></form>{% endif %}</td>
+<td data-label="Wi-Fi Access">{% if d.protected %}<span style="display:inline-block;padding:8px 12px;border-radius:8px;background:#334155;color:#94a3b8;font-size:13px;font-weight:600">Protected</span>{% elif d.blocked %}<form method="POST" action="/unblock"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="unblk access-btn">Unblock</button></form>{% else %}<form method="POST" action="/block"><input type="hidden" name="mac" value="{{ d.mac }}"><button class="blk access-btn">Block</button></form>{% endif %}</td>
 </tr>
 {% else %}<tr><td colspan="5">Scanning network...</td></tr>{% endfor %}
 </tbody></table></body></html>

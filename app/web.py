@@ -51,6 +51,13 @@ def setup():
 
 APPS = ["YouTube", "TikTok", "Instagram", "Facebook", "Roblox", "Spotify", "X"]
 
+def _protected_ips():
+    ips = {"127.0.0.1", get_setting("host", "192.168.100.1"), get_setting("lan_ip", "")}
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET): ips.add(info[4][0])
+    except Exception: pass
+    return {x for x in ips if x}
+
 @app.route("/")
 def index():
     if get_setting("configured") != "1": return redirect("/setup")
@@ -61,7 +68,7 @@ def index():
     for r in c.execute("SELECT mac, app FROM blocked_apps"): by_mac.setdefault(r["mac"].lower(), set()).add(r["app"])
     c.close()
     for d in devs:
-        d["blocked"] = d["mac"].lower() in blkd
+        d["blocked"] = d["mac"].lower() in blkd; d["protected"] = d["ip"] in _protected_ips()
         d["blocked_apps"] = by_mac.get(d["mac"].lower(), set())
     return render_template("index.html", devs=devs, apps=APPS, pro=is_pro(), msg=request.args.get("msg", ""))
 
@@ -89,6 +96,8 @@ def toggle_app():
 def block():
     mac = request.form.get("mac", "").strip().lower()
     if mac:
+        c = get_db(); row = c.execute("SELECT ip FROM devices WHERE LOWER(mac)=?", (mac,)).fetchone(); c.close()
+        if row and row["ip"] in _protected_ips(): return redirect("/?msg=Cannot+block+router+or+admin+PC")
         try:
             if not get_driver().block_mac(mac): return redirect("/?msg=Router+block+unverified")
             c = get_db(); c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); c.commit(); c.close()
