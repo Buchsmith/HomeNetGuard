@@ -16,7 +16,7 @@ button{margin-top:20px;width:100%;padding:12px;background:#2563eb;color:#fff;bor
 <select name="driver">
   <option value="huawei" {% if cfg.driver=='huawei' %}selected{% endif %}>Huawei ONT (HG8546M)</option><option value="zte" {% if cfg.driver=='zte' %}selected{% endif %}>Safaricom / ZTE ONT</option><option value="tplink" {% if cfg.driver=='tplink' %}selected{% endif %}>TP-Link Router</option>
   <option value="universal" {% if cfg.driver=='universal' %}selected{% endif %}>Universal Mode (Any Router)</option>
-</select>
+<option value="tenda">Tenda (N301 / F3 / AC10)</option><option value="mikrotik">MikroTik (RouterOS v7+)</option></select>
 <label>Router Gateway IP</label><input name="host" value="{{ cfg.host }}" required>
 <label>Router Admin Username</label><input name="user" value="{{ cfg.user }}" placeholder="telecomadmin">
 <label>Router Admin Password</label><input type="password" name="pwd" value="{{ cfg.pwd }}">

@@ -6,6 +6,8 @@ from .licensing import is_pro, verify_key
 from .drivers.huawei import HuaweiDriver
 from .drivers.zte import ZteOntDriver
 from .drivers.tplink import TpLinkDriver
+from .drivers.tenda import TendaDriver
+from .drivers.mikrotik import MikroTikDriver
 from .drivers.universal import UniversalFallbackDriver
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"))
@@ -32,7 +34,7 @@ def login():
 def get_driver():
     drv = get_setting("driver", "universal")
     host = get_setting("host", "192.168.100.1")
-    if drv in ("huawei","zte","tplink"): return {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver}[drv](host, get_setting("user"), get_setting("pwd"))
+    if drv in ("huawei","zte","tplink","tenda","mikrotik"): return {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}[drv](host, get_setting("user"), get_setting("pwd"))
     return UniversalFallbackDriver(host)
 
 @app.route("/setup", methods=["GET", "POST"])
@@ -43,7 +45,7 @@ def setup():
            "lan_ip": get_setting("lan_ip", socket.gethostbyname(socket.gethostname()))}
     if request.method == "POST":
         cfg = {k: request.form.get(k, "").strip() for k in cfg}
-        drv = {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver}.get(cfg["driver"], UniversalFallbackDriver)(cfg["host"], cfg["user"], cfg["pwd"])
+        drv = {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}.get(cfg["driver"], UniversalFallbackDriver)(cfg["host"], cfg["user"], cfg["pwd"])
         ok, msg = drv.test_connection()
         if ok:
             set_settings({**cfg, "configured": "1"})
