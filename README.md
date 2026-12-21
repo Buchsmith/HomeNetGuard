@@ -14,6 +14,9 @@ Self-hosted, privacy-first home Wi-Fi admin portal and parental control gateway 
 - **Timed Guest Wi-Fi Passes & 1-Tap Pause All Guests**: Grant `1h`, `24h`, or `3d` expiring Wi-Fi access to visitors or freeze all untrusted guest devices in one tap.
 - **New Intruder Alerts & VPN Coexistence**: Highlights newly joined devices immediately and automatically bypasses local LAN firewall blocks from desktop VPN clients.
 
+- **1-Click Wi-Fi Name & Password Changer (`/wifi-settings`)**: Update your router Wi-Fi SSID and password straight from your phone or PC without logging into the ISP admin panel.
+- **M-Pesa STK Push & Voucher Guest Hotspot (`/hotspot`)**: Self-serve guest Wi-Fi splash page (`1h`, `24h`, `7d` packages) with Safaricom Daraja M-Pesa STK Push checkout and instant `WIFI-XXXX` voucher code generation and redemption.
+
 ## Quick Start
 
 1. Install [Npcap](https://npcap.com) (with **WinPcap API-compatible mode** enabled on Windows).
