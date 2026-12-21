@@ -1,15 +1,11 @@
 import subprocess
 def _vpn(on):
     act = "start" if on else "stop"
-    r = subprocess.run(["net", act, "ProtonVPN Service"], capture_output=True)
-    if r.returncode != 0:
-        subprocess.run(["powershell", "-Command", f"Start-Process net -ArgumentList '{act}','ProtonVPN Service' -Verb RunAs -Wait"], capture_output=True)
-
-import base64, http.client, logging, os, re, threading, time
-from dataclasses import dataclass
-from typing import Callable, List, Optional, TypeVar
-from urllib.parse import urlencode
-import requests
+    subprocess.run(["net", act, "ProtonVPN Service"], capture_output=True, creationflags=0x08000000)
+    if not on:
+        for _ in range(15):
+            if "STOPPED" in subprocess.run(["sc", "query", "ProtonVPN Service"], capture_output=True, text=True, creationflags=0x08000000).stdout: break
+            time.sleep(0.3)
 
 logger = logging.getLogger("router_mac_filter")
 _MODULE_LOCK = threading.RLock()
