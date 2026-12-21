@@ -73,6 +73,7 @@ class HuaweiRouterSession:
             raise RouterError(f"{op_name} failed after {self.max_attempts} attempts") from last_exc
 
     def _login_once(self) -> None:
+        self.session = requests.Session(); self.session.headers.update({"User-Agent": "Mozilla/5.0", "Referer": self.filter_url})
         root_resp = requests.get(f"{self.base_url}/", timeout=self.timeout); root_resp.raise_for_status()
         langs = re.findall(r"\bLanguage\s*=\s*['\"]([^'\"]+)", root_resp.text)
         language = langs[-1] if langs else "english"
