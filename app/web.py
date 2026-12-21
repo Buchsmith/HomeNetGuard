@@ -41,8 +41,8 @@ def get_driver():
 def auto_detect():
     import subprocess, urllib.request
     out = subprocess.check_output("ipconfig", text=True, errors="ignore")
-    gws = [l.split(":")[-1].strip() for l in out.splitlines() if "Default Gateway" in l and "." in l]
-    gw = gws[0] if gws else "192.168.100.1"
+    gws = [l.split(":")[-1].strip() for l in out.splitlines() if "Default Gateway" in l and "." in l and not l.strip().endswith("0.0.0.0")]
+    gw = next((g for g in gws if g.startswith(("192.168.", "10."))), gws[0] if gws else "192.168.100.1")
     drv, usr, pwd = ("huawei","telecomadmin","admintelecom") if gw.endswith(".100.1") else (("zte","admin","admin") if gw.endswith(".1.1") else (("mikrotik","admin","") if gw.endswith(".88.1") else ("tplink","admin","admin")))
     try:
         html = urllib.request.urlopen(f"http://{gw}", timeout=1.5).read().decode("utf-8","ignore").lower()
