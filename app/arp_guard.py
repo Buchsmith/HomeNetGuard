@@ -1,20 +1,40 @@
-import socket, time
-from scapy.all import ARP, Ether, sendp, getmacbyip
+import time
+from scapy.all import ARP, Ether, IP, TCP, UDP, Raw, sendp, getmacbyip, AsyncSniffer
 from .db import get_db, get_setting
 
+DOMS = {"YouTube":(b"youtube",b"googlevideo",b"ytimg",b"youtu.be"),"TikTok":(b"tiktok",b"musical.ly",b"byteoversea"),"Instagram":(b"instagram",b"cdninstagram"),"Facebook":(b"facebook",b"fbcdn"),"Roblox":(b"roblox",b"rbxcdn"),"Spotify":(b"spotify",b"scdn.co"),"X":(b"twitter",b"twimg",b"x.com")}
+STATE = {"rules": {}, "gw_mac": None, "my_mac": None}
+
+def _pkt(p):
+    if not (p.haslayer(Ether) and p.haslayer(Raw)): return
+    src = p[Ether].src.lower()
+    apps = STATE["rules"].get(src)
+    if not apps: return
+    pay = bytes(p[Raw].load).lower()
+    if any(k in pay for a in apps for k in DOMS.get(a, ())):
+        if p.haslayer(TCP):
+            sendp(Ether(src=p[Ether].dst, dst=src)/IP(src=p[IP].dst, dst=p[IP].src)/TCP(sport=p[TCP].dport, dport=p[TCP].sport, flags="RA", seq=p[TCP].ack, ack=p[TCP].seq+1), verbose=0)
+        return
+    if STATE["gw_mac"] and p[Ether].dst.lower() == STATE["my_mac"]:
+        p[Ether].src = STATE["my_mac"]; p[Ether].dst = STATE["gw_mac"]; sendp(p, verbose=0)
+
 def arp_guard_loop():
-    cache = {}
+    sniffer = None
     while True:
         try:
             gw = get_setting("host", "192.168.100.1")
             c = get_db()
-            blkd_macs = {r["mac"].lower() for r in c.execute("SELECT DISTINCT mac FROM blocked_apps")}
+            rules = {}
+            for r in c.execute("SELECT mac, app FROM blocked_apps"): rules.setdefault(r["mac"].lower(), set()).add(r["app"])
             devs = {r["mac"].lower(): r["ip"] for r in c.execute("SELECT mac, ip FROM devices")}
             c.close()
-            if blkd_macs:
-                gw_mac = cache.get(gw) or getmacbyip(gw)
-                if gw_mac: cache[gw] = gw_mac
-                for mac in blkd_macs:
+            STATE["rules"] = rules
+            if rules:
+                if not sniffer:
+                    sniffer = AsyncSniffer(prn=_pkt, store=False); sniffer.start()
+                gw_mac = STATE["gw_mac"] or getmacbyip(gw)
+                if gw_mac: STATE["gw_mac"] = gw_mac.lower()
+                for mac in rules:
                     ip = devs.get(mac)
                     if ip and gw_mac:
                         sendp(Ether(dst=mac)/ARP(op=2, pdst=ip, hwdst=mac, psrc=gw), verbose=0)
