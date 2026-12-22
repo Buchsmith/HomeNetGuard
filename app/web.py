@@ -1,6 +1,7 @@
 import os, socket, sys, time
 from .scheduler import ensure_tables
 from flask import Flask, redirect, render_template, request, session
+from .vpn_bypass import router_reachability
 from .db import get_db, get_setting, set_settings
 from .licensing import is_pro, verify_key
 from .drivers.huawei import HuaweiDriver
@@ -31,7 +32,18 @@ def login():
     return render_template_string(PIN_HTML, err=err)
 
 
+class _SafeDrv:
+    def __init__(self, d, h): self._d, self._h = d, h
+    def __getattr__(self, n):
+        fn = getattr(self._d, n)
+        def _w(*a, **kw):
+            with router_reachability(self._h): return fn(*a, **kw)
+        return _w if callable(fn) else fn
+
 def get_driver():
+    return _SafeDrv(_raw_driver(), get_setting("host", "192.168.100.1"))
+
+def _raw_driver():
     drv = get_setting("driver", "universal")
     host = get_setting("host", "192.168.100.1")
     if drv in ("huawei","zte","tplink","tenda","mikrotik"): return {"huawei":HuaweiDriver,"zte":ZteOntDriver,"tplink":TpLinkDriver,"tenda":TendaDriver,"mikrotik":MikroTikDriver}[drv](host, get_setting("user"), get_setting("pwd"))
