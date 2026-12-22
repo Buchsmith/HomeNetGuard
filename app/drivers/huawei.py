@@ -13,7 +13,9 @@ def _vpn(on):
         _PAUSED_VPNS = svcs
         for sv in svcs:
             subprocess.run(["net", "stop", sv, "/y"], capture_output=True, creationflags=0x08000000)
+        subprocess.run(["powershell", "-WindowStyle", "Hidden", "-Command", "Disable-NetAdapter -Name '*Proton*' -Confirm:$false -ErrorAction SilentlyContinue"], capture_output=True, creationflags=0x08000000)
     else:
+        subprocess.run(["powershell", "-WindowStyle", "Hidden", "-Command", "Enable-NetAdapter -Name '*Proton*' -Confirm:$false -ErrorAction SilentlyContinue"], capture_output=True, creationflags=0x08000000)
         for sv in reversed(_PAUSED_VPNS):
             subprocess.run(["net", "start", sv], capture_output=True, creationflags=0x08000000)
         _PAUSED_VPNS = []
