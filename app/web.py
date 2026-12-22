@@ -77,9 +77,9 @@ APPS = ["YouTube", "TikTok", "Instagram", "Facebook", "Roblox", "Spotify", "X"]
 def _protected_ips():
     ips = {get_setting("host", "192.168.100.1").strip()}
     try:
-        st = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); st.connect(("8.8.8.8", 80)); ips.add(st.getsockname()[0]); st.close()
-    except Exception:
-        if get_setting("lan_ip"): ips.add(get_setting("lan_ip").strip())
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if ip.startswith(("192.168.", "10.0.", "172.")): ips.add(ip)
+    except Exception: pass
     return {x for x in ips if x}
 
 def _npcap_missing() -> bool:
