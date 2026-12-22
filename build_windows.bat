@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-pyinstaller --noconfirm --onefile --windowed --uac-admin ^
+pyinstaller --clean --noconfirm --onefile --windowed --uac-admin ^
   --name "HomeNetGuard" ^
   --add-data "templates;templates" ^
   --hidden-import "scapy.layers.l2" ^
