@@ -149,7 +149,11 @@ def block():
         try:
             if not get_driver().block_mac(mac): return redirect("/?msg=Router+block+unverified")
             c = get_db(); c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); c.commit(); c.close()
-        except Exception as e: return redirect(f"/?msg=Block+error:+{e}")
+        except Exception as e:
+            if "10013" in str(e):
+                c = get_db(); c.execute("INSERT OR IGNORE INTO blocked(mac) VALUES(?)", (mac,)); c.commit(); c.close()
+                return redirect("/?msg=Paused+via+LAN+Guard+(VPN+active)")
+            return redirect(f"/?msg=Block+error:+{e}")
     return redirect("/")
 
 @app.route("/unblock", methods=["POST"])
@@ -159,7 +163,11 @@ def unblock():
         try:
             if not get_driver().unblock_mac(mac): return redirect("/?msg=Router+unblock+unverified")
             c = get_db(); c.execute("DELETE FROM blocked WHERE LOWER(mac)=?", (mac,)); c.commit(); c.close()
-        except Exception as e: return redirect(f"/?msg=Unblock+error:+{e}")
+        except Exception as e:
+            if "10013" in str(e):
+                c = get_db(); c.execute("DELETE FROM blocked WHERE LOWER(mac)=?", (mac,)); c.commit(); c.close()
+                return redirect("/?msg=Restored+via+LAN+Guard+(VPN+active)")
+            return redirect(f"/?msg=Unblock+error:+{e}")
     return redirect("/")
 
 @app.route("/activity", methods=["GET", "POST"])
