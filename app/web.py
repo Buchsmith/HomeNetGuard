@@ -75,10 +75,11 @@ def setup():
 APPS = ["YouTube", "TikTok", "Instagram", "Facebook", "Roblox", "Spotify", "X"]
 
 def _protected_ips():
-    ips = {"127.0.0.1", get_setting("host", "192.168.100.1"), get_setting("lan_ip", "")}
+    ips = {get_setting("host", "192.168.100.1").strip()}
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET): ips.add(info[4][0])
-    except Exception: pass
+        st = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); st.connect(("8.8.8.8", 80)); ips.add(st.getsockname()[0]); st.close()
+    except Exception:
+        if get_setting("lan_ip"): ips.add(get_setting("lan_ip").strip())
     return {x for x in ips if x}
 
 def _npcap_missing() -> bool:
