@@ -2,6 +2,7 @@
 cd /d "%~dp0"
 pyinstaller --clean --noconfirm --onefile --windowed --uac-admin ^
   --name "HomeNetGuard" ^
+  --paths . ^
   --add-data "templates;templates" ^
   --hidden-import "scapy.layers.l2" ^
   --hidden-import "pystray._win32" ^
