@@ -4,15 +4,19 @@ from typing import Callable, List, Optional, TypeVar
 from urllib.parse import urlencode
 import requests
 
+_PAUSED_VPNS = []
 def _vpn(on):
-    act = "start" if on else "stop"
-    svcs = ["ProtonVPN Service", "ProtonVPN WireGuard"] if not on else ["ProtonVPN Service"]
-    for sv in svcs:
-        q = subprocess.run(["sc", "query", sv], capture_output=True, text=True, creationflags=0x08000000).stdout
-        if (not on and "STOPPED" in q) or (on and "RUNNING" in q): continue
-        r = subprocess.run(["net", act, sv], capture_output=True, creationflags=0x08000000)
-        if r.returncode != 0:
-            subprocess.run(["powershell", "-WindowStyle", "Hidden", "-Command", f"Start-Process net -ArgumentList '{act}','{sv}' -Verb RunAs -WindowStyle Hidden -Wait"], capture_output=True, creationflags=0x08000000)
+    global _PAUSED_VPNS
+    if not on:
+        out = subprocess.run(["sc", "query", "type=", "service", "state=", "active"], capture_output=True, text=True, creationflags=0x08000000).stdout
+        svcs = [l.split(":",1)[1].strip() for l in out.splitlines() if "SERVICE_NAME:" in l and any(k in l.lower() for k in ("vpn","wireguard","openvpn"))]
+        _PAUSED_VPNS = svcs
+        for sv in svcs:
+            subprocess.run(["net", "stop", sv, "/y"], capture_output=True, creationflags=0x08000000)
+    else:
+        for sv in reversed(_PAUSED_VPNS):
+            subprocess.run(["net", "start", sv], capture_output=True, creationflags=0x08000000)
+        _PAUSED_VPNS = []
 
 logger = logging.getLogger("router_mac_filter")
 _MODULE_LOCK = threading.RLock()
