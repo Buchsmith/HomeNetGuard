@@ -32,10 +32,19 @@ def arp_guard_loop():
             gw = get_setting("host", "192.168.100.1")
             c = get_db(); rules = {}
             for r in c.execute("SELECT mac, app FROM blocked_apps"): rules.setdefault(r["mac"].lower(), set()).add(r["app"])
+            cut_macs = {r["mac"].lower() for r in c.execute("SELECT mac FROM blocked")}
             devs = {r["mac"].lower(): r["ip"] for r in c.execute("SELECT mac, ip FROM devices")}
             c.close(); STATE["rules"] = rules
             if rules:
-                if not sniffer: sniffer = AsyncSniffer(prn=_pkt, store=False); sniffer.start()
+                if rules or cut_macs:
+                gw_mac = STATE["gw_mac"] or getmacbyip(gw)
+                if gw_mac: STATE["gw_mac"] = gw_mac.lower()
+                for mac in cut_macs:
+                    ip = devs.get(mac)
+                    if ip and gw_mac:
+                        sendp(Ether(dst=mac)/ARP(op=2, pdst=ip, hwdst=mac, psrc=gw, hwsrc="02:00:00:00:00:01"), verbose=0)
+                        sendp(Ether(dst=gw_mac)/ARP(op=2, pdst=gw, hwdst=gw_mac, psrc=ip, hwsrc="02:00:00:00:00:01"), verbose=0)
+            if not sniffer: sniffer = AsyncSniffer(prn=_pkt, store=False); sniffer.start()
                 gw_mac = STATE["gw_mac"] or getmacbyip(gw)
                 if gw_mac: STATE["gw_mac"] = gw_mac.lower()
                 for mac in rules:

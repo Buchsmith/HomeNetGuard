@@ -3,17 +3,15 @@ from contextlib import contextmanager
 
 def _set_vpn(on: bool, paused: list):
     if not on:
-        out = subprocess.run(["sc", "query", "type=", "service", "state=", "active"], capture_output=True, text=True, creationflags=0x08000000).stdout
+        out = subprocess.run(["sc", "query"], capture_output=True, text=True, creationflags=0x08000000).stdout
         svcs = [l.split(":",1)[1].strip() for l in out.splitlines() if "SERVICE_NAME:" in l and any(k in l.lower() for k in ("wireguard","openvpn","vpn"))]
         svcs.sort(key=lambda s: 0 if "wireguard" in s.lower() else 1)
         paused[:] = svcs
         for sv in svcs:
-            subprocess.run(["sc", "stop", sv], capture_output=True, creationflags=0x08000000)
-            time.sleep(0.4)
+            subprocess.run(["net", "stop", sv, "/y"], capture_output=True, creationflags=0x08000000)
     else:
         for sv in reversed(paused):
-            subprocess.run(["sc", "start", sv], capture_output=True, creationflags=0x08000000)
-            time.sleep(0.4)
+            subprocess.run(["net", "start", sv], capture_output=True, creationflags=0x08000000)
 
 @contextmanager
 def router_reachability(host: str, port: int = 80):
