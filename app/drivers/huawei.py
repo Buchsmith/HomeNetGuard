@@ -68,12 +68,12 @@ class HuaweiRouterSession:
                     retryable = isinstance(exc, (RouterAuthError, requests.RequestException, OSError))
                     logger.log(logging.WARNING if retryable else logging.ERROR, "%s attempt %d/%d failed: %s", op_name, attempt, self.max_attempts, exc)
                     if any(k in str(exc) for k in ("10013", "10054", "RemoteDisconnected", "ConnectionResetError")):
-                        _vpn(False)
+                        pass
                         for _ in range(20):
                             try: socket.create_connection((self.host, 80), timeout=0.3).close(); break
                             except OSError: time.sleep(0.3)
                         try: self._login_once(); return fn(*args, **kwargs)
-                        finally: _vpn(True)
+                        finally: pass
                     if not retryable and attempt >= 2: raise
                     if attempt < self.max_attempts:
                         time.sleep(self.backoff_seconds * attempt)
